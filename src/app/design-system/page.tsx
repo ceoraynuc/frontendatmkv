@@ -1,89 +1,177 @@
+"use client";
+
+import { useState } from "react";
+import { BookOpen, Flame, Plus, Trophy } from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  Checkbox,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  Modal,
+  PageHeader,
+  ProgressBar,
+  Select,
+  Spinner,
+  StatTile,
+  Tabs,
+  Textarea,
+  useToast,
+} from "@/components/ui";
+
+const greens = ["50", "100", "200", "300", "350", "400", "500", "600", "700", "800", "900", "950"];
+const grays = ["50", "100", "200", "300", "500", "700", "800", "900"];
+
+// Static class names so Tailwind generates them.
+const greenClass: Record<string, string> = {
+  "50": "bg-primary-50", "100": "bg-primary-100", "200": "bg-primary-200", "300": "bg-primary-300",
+  "350": "bg-primary-350", "400": "bg-primary-400", "500": "bg-primary-500", "600": "bg-primary-600",
+  "700": "bg-primary-700", "800": "bg-primary-800", "900": "bg-primary-900", "950": "bg-primary-950",
+};
+const grayClass: Record<string, string> = {
+  "50": "bg-gray-50", "100": "bg-gray-100", "200": "bg-gray-200", "300": "bg-gray-300",
+  "500": "bg-gray-500", "700": "bg-gray-700", "800": "bg-gray-800", "900": "bg-gray-900",
+};
+
 export default function DesignSystemPage() {
-  const colors = [
-    { name: "primary-50", cls: "bg-primary-50" },
-    { name: "primary-100", cls: "bg-primary-100" },
-    { name: "primary-300", cls: "bg-primary-300" },
-    { name: "primary-500", cls: "bg-primary-500" },
-    { name: "primary-600", cls: "bg-primary-600" },
-    { name: "primary-700", cls: "bg-primary-700" },
-    { name: "primary-800", cls: "bg-primary-800" },
-    { name: "primary-900", cls: "bg-primary-900" },
-    { name: "secondary-50", cls: "bg-secondary-50" },
-    { name: "secondary-100", cls: "bg-secondary-100" },
-    { name: "secondary-300", cls: "bg-secondary-300" },
-    { name: "secondary-500", cls: "bg-secondary-500" },
-    { name: "secondary-600", cls: "bg-secondary-600" },
-    { name: "secondary-700", cls: "bg-secondary-700" },
-    { name: "accent-100", cls: "bg-accent-100" },
-    { name: "accent-200", cls: "bg-accent-200" },
-    { name: "accent-300", cls: "bg-accent-300" },
-  ];
+  const [tab, setTab] = useState<"one" | "two">("one");
+  const [open, setOpen] = useState(false);
+  const toast = useToast();
 
   return (
-    <div className="max-w-4xl mx-auto p-8 bg-white space-y-12">
-      <div>
-        <h1 className="text-3xl font-bold text-primary-700 mb-2">
-          MKV Portal — Design System
-        </h1>
-        <p className="text-gray-500">
-          Reference page for colors, typography, and naming conventions.
-        </p>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-12 bg-white p-6 dark:bg-[#0d1117] md:p-10">
+      <PageHeader
+        title="MKV Portal — Design System"
+        description="Green and white. White surfaces, primary green for actions and progress, gray for text and borders."
+      />
 
-      {/* Colors */}
       <section>
-        <h2 className="text-xl font-semibold mb-4">Colors</h2>
-        <div className="grid grid-cols-4 sm:grid-cols-6 gap-4">
-          {colors.map((c) => (
-            <div key={c.name} className="text-center">
-              <div
-                className={`${c.cls} h-16 w-full rounded-lg border border-gray-200`}
-              />
-              <p className="text-xs mt-1 text-gray-600">{c.name}</p>
+        <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-100">Green (primary)</h2>
+        <div className="grid grid-cols-4 gap-4 sm:grid-cols-6">
+          {greens.map((g) => (
+            <div key={g} className="text-center">
+              <div className={`${greenClass[g]} h-14 w-full rounded-lg border border-gray-200 dark:border-white/[0.08]`} />
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">primary-{g}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+          primary-700 on white is the main action color (contrast 7.2:1). Use primary-350 for accents in dark mode.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-100">Neutrals (text and borders only)</h2>
+        <div className="grid grid-cols-4 gap-4 sm:grid-cols-8">
+          {grays.map((g) => (
+            <div key={g} className="text-center">
+              <div className={`${grayClass[g]} h-14 w-full rounded-lg border border-gray-200 dark:border-white/[0.08]`} />
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">gray-{g}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Typography */}
-      <section>
-        <h2 className="text-xl font-semibold mb-4">Typography (Figtree)</h2>
-        <div className="space-y-3">
-          <h1 className="text-4xl font-bold">Heading 1 — text-4xl font-bold</h1>
-          <h2 className="text-3xl font-bold">Heading 2 — text-3xl font-bold</h2>
-          <h3 className="text-2xl font-semibold">Heading 3 — text-2xl font-semibold</h3>
-          <h4 className="text-xl font-semibold">Heading 4 — text-xl font-semibold</h4>
-          <p className="text-base">Body text — text-base</p>
-          <p className="text-sm text-gray-600">Small text — text-sm</p>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Buttons</h2>
+        <div className="flex flex-wrap gap-3">
+          <Button>Primary</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="danger">Danger</Button>
+          <Button loading>Saving</Button>
+          <Button icon={<Plus className="h-4 w-4" aria-hidden="true" />}>With icon</Button>
+          <Button size="sm">Small</Button>
+          <Button disabled>Disabled</Button>
         </div>
       </section>
 
-      {/* Buttons preview */}
-      <section>
-        <h2 className="text-xl font-semibold mb-4">Buttons</h2>
-        <div className="flex gap-4 flex-wrap">
-          <button className="bg-primary-700 text-white px-4 py-2 rounded-lg font-medium">
-            Primary
-          </button>
-          <button className="bg-secondary-600 text-white px-4 py-2 rounded-lg font-medium">
-            Secondary
-          </button>
-          <button className="bg-accent-200 text-primary-800 px-4 py-2 rounded-lg font-medium border border-accent-300">
-            Accent
-          </button>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Cards and stats</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatTile label="Day streak" value={7} icon={<Flame className="h-5 w-5" aria-hidden="true" />} />
+          <StatTile label="Chapters done" value="12/40" icon={<BookOpen className="h-5 w-5" aria-hidden="true" />} />
+          <StatTile label="Average score" value="84%" icon={<Trophy className="h-5 w-5" aria-hidden="true" />} />
+        </div>
+        <Card>
+          <CardHeader title="Physics" description="Class 9-10" action={<Badge>In progress</Badge>} />
+          <ProgressBar value={62} label="Chapters completed" showValue />
+        </Card>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Badges</h2>
+        <div className="flex flex-wrap gap-2">
+          <Badge>Approved</Badge>
+          <Badge tone="gray">Draft</Badge>
+          <Badge tone="amber">Pending</Badge>
+          <Badge tone="red">Rejected</Badge>
         </div>
       </section>
 
-      {/* Naming conventions */}
-      <section>
-        <h2 className="text-xl font-semibold mb-4">Naming Conventions</h2>
-        <ul className="list-disc list-inside text-gray-700 space-y-1">
-          <li>Components: PascalCase file names (e.g. <code>Button.tsx</code>)</li>
-          <li>Reusable UI pieces: <code>components/ui/</code></li>
-          <li>Page-specific components: <code>components/</code> inside the relevant route folder</li>
-          <li>Props &amp; functions: camelCase</li>
-          <li>Use <code>primary</code> for brand green, <code>secondary</code> for blue, <code>accent</code> for cream</li>
-        </ul>
+      <section className="grid gap-4 sm:grid-cols-2">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100 sm:col-span-2">Form fields</h2>
+        <Input label="Email" type="email" placeholder="you@example.com" hint="We never share your email." />
+        <Input label="With error" defaultValue="nope" error="Enter a valid email address" />
+        <Select label="Grade" defaultValue="9">
+          <option value="9">Class 9</option>
+          <option value="10">Class 10</option>
+        </Select>
+        <Textarea label="Bio" placeholder="A few words about you" />
+        <Checkbox label="Email me about new quizzes" description="You can change this any time." defaultChecked />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Tabs, modal and toast</h2>
+        <Tabs
+          label="Example tabs"
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { key: "one", label: "Available", count: 3 },
+            { key: "two", label: "Completed", count: 5 },
+          ]}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            Open modal
+          </Button>
+          <Button variant="secondary" onClick={() => toast("Profile saved")}>
+            Show toast
+          </Button>
+          <Button variant="secondary" onClick={() => toast("Could not save", "error")}>
+            Show error toast
+          </Button>
+        </div>
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Submit quiz?"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => setOpen(false)}>Submit</Button>
+            </>
+          }
+        >
+          <p className="text-gray-600 dark:text-gray-300">You answered 8 of 10 questions.</p>
+        </Modal>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Loading, empty and error states</h2>
+        <Spinner />
+        <LoadingState rows={2} />
+        <EmptyState title="No quizzes yet" description="New quizzes will show up here." />
+        <ErrorState message="Could not load your subjects." onRetry={() => toast("Retrying")} />
+        <Alert tone="success">Password changed.</Alert>
       </section>
     </div>
   );

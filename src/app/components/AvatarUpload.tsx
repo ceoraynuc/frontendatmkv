@@ -1,97 +1,90 @@
 "use client";
-import { useRef, useState } from "react";
-import { resizeImageToSquare } from "..//..//lib/mockUser";
 
-const MAX_MB = 5;
+import { useRef, useState, type ChangeEvent } from "react";
+import { Camera } from "lucide-react";
+import { userApi } from "@/lib/api/endpoints";
+import { Button, ProgressBar } from "@/components/ui";
+import { Avatar } from "./Avatar";
+
+const MAX_MB = 2;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 
 interface Props {
   name: string;
-  value: string | null;            // current avatar (data URL / URL)
-  onChange: (dataUrl: string | null) => void;
+  value: string | null;
+  /** Called with the new (signed) avatar URL after a successful upload. */
+  onUploaded: (avatarUrl: string) => void;
 }
 
-export function AvatarUpload({ name, value, onChange }: Props) {
+export function AvatarUpload({ name, value, onUploaded }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
 
-  const initials = name
-    .split(" ")
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    e.target.value = ""; // same file dobara chunne ke liye
+    e.target.value = "";
     if (!file) return;
 
     if (!ALLOWED.includes(file.type)) {
-      setError("Sirf JPG, PNG ya WebP photo chunein.");
+      setError("Choose a JPG, PNG or WebP image.");
       return;
     }
     if (file.size > MAX_MB * 1024 * 1024) {
-      setError(`Photo ${MAX_MB}MB se chhoti honi chahiye.`);
+      setError(`The photo must be smaller than ${MAX_MB} MB.`);
       return;
     }
-    try {
-      setError("");
-      const result = await resizeImageToSquare(file);
-      if (!result.success) {
-        setError(result.error);
-        return;
-      }
-      onChange(result.data);
-    } catch {
-      setError("Photo load nahi ho saki, doosri try karein.");
+
+    setError("");
+    setProgress(0);
+    const res = await userApi.uploadAvatar(file, setProgress);
+    setProgress(null);
+    if (!res.success) {
+      setError(res.error);
+      return;
     }
+    onUploaded(res.data.avatarUrl);
   }
 
+  const uploading = progress !== null;
+
   return (
-    <div className="flex items-center gap-5">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-primary-700 text-2xl font-bold text-white ring-4 ring-white shadow-md dark:ring-[#0d1117]"
+        disabled={uploading}
+        className="group relative h-24 w-24 shrink-0 rounded-full"
         aria-label="Change profile photo"
       >
-        {value ? (
-          <img src={value} alt={name} className="h-full w-full object-cover" />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center">{initials}</span>
-        )}
-        <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-xs font-medium opacity-0 transition group-hover:opacity-100">
-          Change
+        <Avatar name={name} src={value} size="lg" className="ring-4 ring-white shadow-md dark:ring-[#0d1117]" />
+        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition group-hover:opacity-100">
+          <Camera className="h-6 w-6" aria-hidden="true" />
         </span>
       </button>
 
-      <div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="rounded-lg bg-primary-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-600"
-          >
-            Change photo
-          </button>
-          {value && (
-            <button
-              type="button"
-              onClick={() => onChange(null)}
-              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-[#161b22]"
-            >
-              Remove
-            </button>
-          )}
-        </div>
-        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          JPG, PNG ya WebP, max {MAX_MB}MB.
-        </p>
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      <div className="min-w-0 flex-1">
+        <Button variant="secondary" size="sm" onClick={() => inputRef.current?.click()} loading={uploading}>
+          {uploading ? "Uploading" : "Change photo"}
+        </Button>
+        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WebP, up to {MAX_MB} MB.</p>
+        {uploading && <ProgressBar value={progress ?? 0} label="Uploading photo" className="mt-2 max-w-xs" />}
+        {error && (
+          <p className="mt-1 text-sm text-red-600 dark:text-red-400" role="alert">
+            {error}
+          </p>
+        )}
       </div>
 
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile} className="hidden" />
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handleFile}
+        className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+      />
     </div>
   );
 }
