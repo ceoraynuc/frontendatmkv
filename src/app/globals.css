@@ -2,33 +2,35 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * MK Volunteers palette — green and white.
+ *  - Surfaces are white (light) or near-black (dark).
+ *  - primary-* (green) is the only accent: actions, links, highlights, progress.
+ *  - gray-* is for body text and borders only.
+ *  - The old blue secondary-* and cream accent-* tokens are retired: do not
+ *    reintroduce them.
+ */
 @theme {
-  --color-primary-350: #22a26b;   /* brighter green, made specifically for dark mode accents */
   --font-sans: var(--font-figtree);
 
-  --color-primary-50:  #e6f2ec;
+  --color-primary-50: #e6f2ec;
   --color-primary-100: #cce6da;
+  --color-primary-200: #99ccb4;
   --color-primary-300: #66a887;
+  --color-primary-350: #22a26b; /* brighter green for dark-mode accents */
   --color-primary-400: #3d9268;
   --color-primary-500: #1a7a4d;
   --color-primary-600: #0d7040;
-  --color-primary-700: #006634;
+  --color-primary-700: #006634; /* brand green: buttons, links, active nav */
   --color-primary-800: #00522a;
   --color-primary-900: #003d20;
+  --color-primary-950: #002914;
 
-  --color-secondary-50:  #e7f1f7;
-  --color-secondary-100: #cde3ef;
-  --color-secondary-300: #5a9bc4;
-  --color-secondary-400: #3a8cb8;
-  --color-secondary-500: #1878ab;
-  --color-secondary-600: #0a6294;
-  --color-secondary-700: #084d76;
-  --color-secondary-900: #052f47;
-
-  --color-accent-100: #fff8e5;
-  --color-accent-200: #fdeeb7;
-  --color-accent-300: #fff0b5;
-  --color-accent-900: #4a3c1a;
+  /* Surfaces */
+  --color-surface: #ffffff;
+  --color-surface-muted: #f9fafb;
+  --color-surface-dark: #0d1117;
+  --color-card-dark: #161b22;
 }
 
 * {
@@ -36,13 +38,23 @@
 }
 
 body {
-  background-color: #f9fafb;
+  background-color: #ffffff;
   color: #171717;
 }
 
 .dark body {
-  background-color: #030712;
+  background-color: #0d1117;
   color: #ededed;
+}
+
+/* Visible green focus ring for keyboard users everywhere. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary-600);
+  outline-offset: 2px;
+}
+
+.dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--color-primary-350);
 }
 
 @keyframes fadeIn {
@@ -60,6 +72,11 @@ body {
   to { transform: translateX(0); }
 }
 
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .animate-fade-in {
   animation: fadeIn 150ms ease-out;
 }
@@ -70,6 +87,17 @@ body {
 
 .animate-slide-in-left {
   animation: slideInLeft 200ms ease-out;
+}
+
+.animate-slide-up {
+  animation: slideUp 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 button:not(:disabled) {
