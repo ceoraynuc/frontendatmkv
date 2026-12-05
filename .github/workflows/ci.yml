@@ -20,19 +20,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # package-lock.json on main is out of sync with package.json (missing
-      # @emnapi/* entries), so `npm ci` refuses to run. Switch back to `npm ci`
-      # after running `npm install` locally and committing the updated lock file.
-      - run: npm install --no-audit --no-fund
-      # TEMPORARY: refresh the lock file (it was out of sync on main) and apply
-      # non-breaking audit fixes, then publish it so it can be committed.
-      - run: npm audit fix --no-fund || true
-      - name: Print refreshed lock file (temporary)
-        run: |
-          echo "LOCKFILE-BEGIN"
-          gzip -9c package-lock.json | base64 -w0
-          echo
-          echo "LOCKFILE-END"
+      - run: npm ci
       - run: npm run lint
       - run: npm run build # also type-checks
       - name: Audit production dependencies
