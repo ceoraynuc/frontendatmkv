@@ -101,12 +101,13 @@ await safe('student', async () => {
   const m = await browser.newContext({ ...(await import('playwright')).devices['iPhone 13'] });
   const mp = await m.newPage();
   await mp.goto(`${WEB}/login`);
-  await mp.evaluate(() => localStorage.setItem('theme', 'dark'));
   await mp.getByLabel('Email').fill('student@mkv.local');
   await mp.getByLabel('Password', { exact: true }).fill(PASS);
   await mp.getByRole('button', { name: /log in/i }).click();
   await mp.waitForURL(/\/dashboard\//, { timeout: 20000 });
-  await shot(mp, 'mobile-dark-student-home', { wait: 2500 });
+  await mp.waitForTimeout(1500);
+  await mp.getByRole('button', { name: /switch to dark mode/i }).click();
+  await shot(mp, 'mobile-dark-student-home', { wait: 1500 });
   await safe('drawer', async () => {
     await mp.getByRole('button', { name: /open menu/i }).click();
     await shot(mp, 'mobile-dark-menu', { wait: 800 });
@@ -136,6 +137,10 @@ await safe('admin', async () => {
   await page.goto(`${WEB}/dashboard/admin/announcements`); await shot(page, 'admin-announcements');
   await page.goto(`${WEB}/dashboard/admin/settings`); await shot(page, 'admin-settings');
   await page.goto(`${WEB}/dashboard/admin/audit-logs`); await shot(page, 'admin-audit-log');
+  await page.goto(`${WEB}/dashboard/admin`);
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: /switch to dark mode/i }).click();
+  await shot(page, 'admin-analytics-dark', { full: true });
   await ctx.close();
 });
 
