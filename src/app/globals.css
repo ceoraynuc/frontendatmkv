@@ -33,8 +33,10 @@
   --color-card-dark: #161b22;
 }
 
+/* --font-figtree is set by next/font on <body>, so resolve it per element
+   (the @theme --font-sans is computed on :root, where it is not defined). */
 * {
-  font-family: var(--font-sans);
+  font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
