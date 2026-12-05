@@ -1,0 +1,68 @@
+name: Screenshots (temporary)
+on:
+  push:
+    branches: [claude/screenshots]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ceoraynuc/backendatmkv
+          ref: claude/tasks-2026-12-05
+          path: api
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start API
+        working-directory: api
+        run: |
+          npm ci --no-audit --no-fund
+          cat > config/.env.development <<'ENV'
+          NODE_ENV=development
+          PORT=4000
+          HOST=localhost
+          FRONTEND_URL=http://localhost:3000
+          JET_LOGGER_MODE=console
+          JET_LOGGER_FILEPATH=jet-logger.log
+          JET_LOGGER_TIMESTAMP=true
+          JET_LOGGER_FORMAT=line
+          MONGODB_URI=mongodb://localhost:27017/mkv
+          JWT_SECRET=screenshot-only-secret
+          ENV
+          sed -i 's/^ *//' config/.env.development
+          npm run seed
+          nohup npm run dev:basic > ../api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4000/api/health && break; sleep 2; done
+      - name: Build and start web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          nohup npm start > web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 2; done
+      - name: Take screenshots
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y > /dev/null && npm i playwright@1 --no-audit --no-fund > /dev/null
+          npx playwright install --with-deps chromium > /dev/null
+          cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/pw/node_modules cp .github/screenshots/shoot.mjs /tmp/pw/shoot.mjs
+          cd /tmp/pw && node shoot.mjs
+      - name: Print screenshots
+        if: always()
+        run: |
+          cd /tmp/pw && tar czf shots.tgz shots
+          echo "SHOTS-BEGIN"
+          base64 -w 50000 shots.tgz
+          echo "SHOTS-END"
+      - name: Logs
+        if: always()
+        run: tail -40 api.log; tail -20 web.log
