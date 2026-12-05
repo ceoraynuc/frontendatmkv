@@ -49,10 +49,12 @@ export function NotificationBell() {
         stop();
       }
     };
-    void load();
+    // First load on the next tick (not synchronously inside the effect).
+    const first = setTimeout(() => void load(), 0);
     if (document.visibilityState === "visible") start();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      clearTimeout(first);
       stop();
       document.removeEventListener("visibilitychange", onVisibility);
     };

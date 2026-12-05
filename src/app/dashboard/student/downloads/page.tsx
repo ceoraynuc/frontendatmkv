@@ -73,7 +73,7 @@ export default function DownloadsPage() {
       win.opener = null;
       win.location.href = res.data.url;
     } else {
-      window.location.href = res.data.url;
+      window.location.assign(res.data.url);
       toast("Saved — you can open it offline from your Downloads folder");
     }
   }
