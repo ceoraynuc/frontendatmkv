@@ -24,6 +24,13 @@ jobs:
       # @emnapi/* entries), so `npm ci` refuses to run. Switch back to `npm ci`
       # after running `npm install` locally and committing the updated lock file.
       - run: npm install --no-audit --no-fund
+      # TEMPORARY: refresh the lock file (it was out of sync on main) and apply
+      # non-breaking audit fixes, then publish it so it can be committed.
+      - run: npm audit fix --no-fund || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-lock
+          path: package-lock.json
       - run: npm run lint
       - run: npm run build # also type-checks
       - name: Audit production dependencies
