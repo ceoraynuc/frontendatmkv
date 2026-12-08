@@ -1,0 +1,10 @@
+$ npm test   (backendatmkv, branch claude/tasks-2026-12-05, 8 Dec 2026, local MongoDB 7)
+
+ Test Files  5 passed (5)
+      Tests  52 passed (52)
+   Start at  01:33:50
+   Duration  3.04s (transform 439ms, setup 2.28s, import 43ms, tests 138ms, environment 0ms)
+
+
+$ curl http://localhost:4000/api/health
+{"success":true,"data":{"status":"ok","db":"connected","uptimeSeconds":230,"timestamp":"2026-12-08T01:33:53.874Z"}}

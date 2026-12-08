@@ -1,0 +1,755 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MK Volunteers walkthrough — storyboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=block">
+<style>
+:root { color-scheme: dark; --bg: #0b0b0d; --panel: #141417; --ink: #f2f0ea; --dim: #9a99a1; --line: #26262c; --acc: #ffd60a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "DM Sans", system-ui, sans-serif; padding: 24px 16px 40px; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+h1 { font-size: clamp(26px, 4vw, 38px); margin: 0 0 4px; }
+.sub { color: var(--dim); margin: 0 0 22px; max-width: 80ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 18px; }
+.beat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.beat canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+.info { padding: 12px 14px 14px; }
+.head { display: flex; gap: 10px; align-items: baseline; font-family: "DM Mono", monospace; font-size: 13px; color: var(--dim); }
+.head b { color: var(--acc); font-weight: 500; }
+.info dl { margin: 8px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 3px 10px; }
+.info dt { color: var(--dim); font-size: 13px; }
+.info dd { margin: 0; font-size: 14px; }
+h2 { margin: 34px 0 10px; font-size: 22px; }
+ul { padding-left: 20px; max-width: 95ch; } li { margin: 5px 0; } code { overflow-wrap: anywhere; font-family: "DM Mono", monospace; font-size: 13px; color: #cfd2ff; }
+</style>
+<div class="wrap">
+  <h1>MK Volunteers walkthrough — storyboard</h1>
+  <p class="sub">33 s, no voiceover, Software Walkthrough style. A student's main flow in the MK Volunteers portal (seeded demo data): log in → Subjects → Physics → Chapter 1 → mark it complete → take its quick-check quiz → submit → score → My progress. Each panel is drawn with the same code as the video, at the beat time shown.</p>
+  <div class="grid" id="grid"></div>
+  <h2>Facts and assumptions</h2>
+  <ul>
+    <li><b>Name, logo, colours:</b> "MK Volunteers", "Musbat Kaam Volunteers", tagline "We are the agents of positive change", brand green <code>#006634</code> — <code>frontendatmkv/src/app/globals.css</code>, <code>public/Mkv_Logo.png</code>, <code>media/2026-12-05/desktop/01-landing.png</code>, <code>02-login.png</code>. The logo is redrawn in code (simplified).</li>
+    <li><b>Login screen and demo account</b> <code>student@mkv.local</code>, name "Student One" (avatar "SO", greeting "Good morning, Student") — <code>backendatmkv/scripts/seed.ts</code>, <code>02-login.png</code>, <code>05-student-home.png</code>. The password is shown only as dots.</li>
+    <li><b>Dashboard stats</b> (Day streak 0, Overall progress 0% · 0/16 chapters, Quizzes taken 0, Average score —) and the announcement "Welcome to MK Volunteers" — <code>05-student-home.png</code>, <code>seed.ts</code>.</li>
+    <li><b>Subjects, classes, descriptions, chapters</b> (Physics, Chemistry, Mathematics 9-10; Biology 11-12; 4 chapters each; 0 lectures) — <code>seed.ts</code> SUBJECTS, <code>06-student-subjects.png</code>, <code>07-student-subject-detail.png</code>.</li>
+    <li><b>Chapter page</b> ("Mark chapter complete" → "Completed" badge, toast "Chapter marked as complete", Notes / Video lectures / Chapter quiz / Assignments cards) — <code>08-student-chapter.png</code>, <code>src/app/dashboard/student/subjects/[subjectId]/[chapterNumber]/page.tsx</code>. Book summaries card omitted to save space.</li>
+    <li><b>Quiz</b> "Physical Quantities and Measurement - quick check": 3 questions, 5 minutes, 3 attempts; the three real seeded questions and correct answers (Physics, True, "1"); timer counting down from 4:59; "Submit quiz" on the last question; confirm modal "Submit your answers?" / "You answered 3 of 3 questions." — <code>seed.ts</code>, <code>10/11/12-student-quiz-*.png</code>, <code>src/app/dashboard/student/quizzes/[quizId]/page.tsx</code>.</li>
+    <li><b>Result</b> 100%, "You scored 3 out of 3. Attempt 1 of 3", answers list — <code>12-student-quiz-result.png</code> (date omitted).</li>
+    <li><b>My progress after the flow</b> (Overall 6% · 1/16 chapters, Day streak 1 · Longest 1, Average score 100%, Physics 1/4 = 25%, quiz score 100%) — <code>13-student-progress.png</code>, captured from the same seeded DB after completing chapter 1 and the quiz. The "Time studied" card is left out.</li>
+    <li><b>Outro</b> "free for classes 9 to 12" — landing page copy in <code>01-landing.png</code>.</li>
+    <li><b>Assumptions:</b> the window title bar reads "MK Volunteers Portal" (no public URL in the repos). Screen changes are shown instantly (real loading spinners skipped). The quiz timer runs in real seconds while the video compresses the steps. Layouts are simplified redraws of the 1440×900 screenshots fitted into a 1120×620 window; icons are approximated lucide shapes.</li>
+  </ul>
+</div>
+<script>
+// =====================================================================================================
+// CREATOR MOTION GRAPHICS  ·  core helpers (CM), sound kit (SFX), style, player
+// Every frame is a pure function of t. All randomness is seeded. Times are seconds.
+// =====================================================================================================
+const CM = (() => {
+  const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const rotl = (x, k) => (x << k) | (x >>> (32 - k));
+  const hash = (s) => { s = String(s); let h = 0x9e3779b1; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 0x85ebca6b); h ^= h >>> 13; } return h >>> 0; };
+  // xoshiro128** style generator, seeded from a number or string
+  const rng = (seed) => {
+    const s = typeof seed === 'number' ? seed >>> 0 : hash(seed);
+    let a = (s ^ 0xa5a5a5a5) >>> 0, b = (Math.imul(s, 0x27d4eb2d) >>> 0) || 1, c = (0x165667b1 ^ s) >>> 0, d = (rotl(s, 7) >>> 0) || 7;
+    const r = () => { const res = Math.imul(rotl(Math.imul(b, 5), 7), 9) >>> 0; const t = b << 9; c ^= a; d ^= b; b ^= c; a ^= d; c ^= t; d = rotl(d, 11); return res / 4294967296; };
+    for (let i = 0; i < 8; i++) r();
+    r.in = (lo, hi) => lo + r() * (hi - lo);
+    r.pick = (arr) => arr[(r() * arr.length) | 0];
+    return r;
+  };
+  // smooth 1D value noise, roughly -1..1
+  const noise1 = (seed) => { const r = rng(seed), v = Float32Array.from({ length: 256 }, () => r() * 2 - 1); return (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(v[i & 255], v[(i + 1) & 255], u); }; };
+  const ez = {
+    out3: (u) => 1 - Math.pow(1 - u, 3),
+    in3: (u) => u * u * u,
+    inout3: (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2),
+    outExpo: (u) => (u >= 1 ? 1 : 1 - Math.pow(2, -10 * u)),
+    back: (u, s = 1.7) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 + (s + 1) * Math.pow(u - 1, 3) + s * Math.pow(u - 1, 2)),
+    spring: (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.exp(-6 * u) * Math.cos(13 * u)),
+  };
+  const layer = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  return { clamp, lerp, span, hash, rng, noise1, ez, layer };
+})();
+
+// =====================================================================================================
+// SFX: synthesized creator-edit sound kit. Plain Web Audio, no files.
+// voiceover mode keeps the music low under narration and plays sounds marked `soft` at 55%.
+// =====================================================================================================
+const SFX = (() => {
+  const SEMI = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  const hz = (n) => { if (typeof n === 'number') return n; const m = /^([A-G])(#|b)?(-?\d)$/.exec(n); return 440 * Math.pow(2, (SEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] - 4) * 12) / 12); };
+
+  function kit(ac, o = {}) {
+    const VO = !!o.voiceover, SR = ac.sampleRate, T0 = o.from || 0, base = ac.currentTime + (o.lead || 0);
+    // snap every start a little past the sample grid (avoids level spikes on some browsers)
+    const at = (t) => (Math.round((base + (t - T0)) * SR) + 0.3) / SR;
+    const skip = (t, dur) => at(t) + dur < ac.currentTime || (t < T0 - 0.005 && dur < 1.2);
+
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+    const master = ac.createGain(); master.gain.value = o.master == null ? 0.85 : o.master;
+    comp.connect(master); master.connect(o.dest || ac.destination);
+    const mk = (g) => { const n = ac.createGain(); n.gain.value = g; n.connect(comp); return n; };
+    const bus = { fx: mk(VO ? 0.78 : 0.95), music: mk(VO ? 0.3 : 0.62), amb: mk(0.45) };
+    const duckIn = ac.createGain(); duckIn.connect(bus.music);
+    const DUCKS = [];
+
+    // generated plate-style reverb
+    const verb = ac.createConvolver();
+    { const n = Math.floor(1.5 * SR), ir = ac.createBuffer(2, n, SR);
+      for (let ch = 0; ch < 2; ch++) { const r = CM.rng('plate' + ch), d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const u = i / n; lp += (0.7 - 0.5 * u) * ((r() * 2 - 1) - lp); d[i] = lp * Math.pow(1 - u, 2.6) * 0.9; } }
+      verb.buffer = ir; }
+    const verbIn = ac.createGain(); verbIn.gain.value = 0.8; verbIn.connect(verb); verb.connect(comp);
+
+    // seeded noise buffers
+    const NB = {};
+    { const n = Math.floor(2 * SR);
+      for (const kind of ['white', 'pink', 'brown']) {
+        const b = ac.createBuffer(1, n, SR), d = b.getChannelData(0), r = CM.rng('nz' + kind); let b0 = 0, b1 = 0, b2 = 0, br = 0;
+        for (let i = 0; i < n; i++) { const w = r() * 2 - 1;
+          if (kind === 'white') d[i] = w;
+          else if (kind === 'pink') { b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0527; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.18; }
+          else { br = (br + 0.02 * w) / 1.02; d[i] = br * 3.4; } }
+        NB[kind] = b; } }
+
+    const ramp = (param, v, t) => { if (!Array.isArray(v)) { param.setValueAtTime(v, t); return; } param.setValueAtTime(v[0][1], t + v[0][0]); for (let i = 1; i < v.length; i++) param.exponentialRampToValueAtTime(Math.max(1e-3, v[i][1]), t + v[i][0]); };
+    const env = (g, t, peak, dur, a = 0.004, hold = 0) => {
+      a = Math.min(a, dur * 0.9); hold = Math.min(hold, dur - a);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a);
+      if (hold > 0) g.gain.setValueAtTime(peak, t + a + hold);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + dur); g.gain.setValueAtTime(0, t + dur + 0.002);
+    };
+    const level = (p, d) => (p.gain == null ? d : p.gain) * (VO && p.soft ? 0.55 : 1);
+    const route = (node, p, t) => {
+      const pan = ac.createStereoPanner();
+      if (Array.isArray(p.pan)) { pan.pan.setValueAtTime(p.pan[0], t); pan.pan.linearRampToValueAtTime(p.pan[1], t + (p.dur || 0.2)); } else pan.pan.value = CM.clamp(p.pan || 0, -1, 1);
+      node.connect(pan); pan.connect(p.bus === 'music' ? duckIn : bus[p.bus || 'fx']);
+      if (p.verb) { const s = ac.createGain(); s.gain.value = p.verb; pan.connect(s); s.connect(verbIn); }
+    };
+    const filt = (p, t) => { if (!p.filter) return null; const f = ac.createBiquadFilter(); f.type = p.filter; f.Q.value = p.q == null ? 0.9 : p.q; ramp(f.frequency, p.ff == null ? 1200 : p.ff, t); return f; };
+
+    // primitive: oscillator voice. f may be a value or [[dt, hz], ...]
+    function voice(time, p) {
+      const dur = p.dur || 0.2; if (skip(time, dur)) return; const t = at(time);
+      const osc = ac.createOscillator(); osc.type = p.type || 'sine';
+      ramp(osc.frequency, Array.isArray(p.f) ? p.f.map(([d, v]) => [d, hz(v)]) : hz(p.f || 440), t);
+      const g = ac.createGain(); env(g, t, level(p, 0.3), dur, p.a, p.hold);
+      const f = filt(p, t); if (f) { osc.connect(f); f.connect(g); } else osc.connect(g);
+      route(g, p, t); osc.start(t); osc.stop(t + dur + 0.03);
+    }
+    // primitive: noise voice
+    function hiss(time, p) {
+      const dur = p.dur || 0.2; if (skip(time, dur)) return; const t = at(time);
+      const src = ac.createBufferSource(); src.buffer = NB[p.color || 'white']; src.loop = true; if (p.rate) src.playbackRate.value = p.rate;
+      const g = ac.createGain(); env(g, t, level(p, 0.3), dur, p.a, p.hold);
+      const f = filt(p, t); if (f) { src.connect(f); f.connect(g); } else src.connect(g);
+      route(g, p, t); src.start(t, CM.rng('off' + time)() * 1.5); src.stop(t + dur + 0.03);
+    }
+    function duck(t, depth = 0.5, hold = 0.25) { DUCKS.push({ t, depth, hold }); }
+
+    // ---------------- named sounds (creator-edit palette) ----------------
+    const S = {
+      // text slam: a tight low thump with a short papery crack
+      slam: (t, o) => { voice(t, { f: [[0, 150], [0.12, 52]], dur: 0.2, gain: 0.42 * o.g, pan: o.pan, soft: o.soft }); hiss(t, { dur: 0.07, filter: 'lowpass', ff: 2600, gain: 0.22 * o.g, pan: o.pan, soft: o.soft }); hiss(t, { dur: 0.012, filter: 'highpass', ff: 5000, gain: 0.12 * o.g, pan: o.pan, soft: o.soft }); },
+      // big drop: sub boom with a dark tail
+      boom: (t, o) => { voice(t, { f: [[0, 90], [0.08, 52], [1.6, 34]], dur: 1.7, gain: 0.7 * o.g, a: 0.006, hold: 0.12 }); hiss(t, { color: 'brown', dur: 0.6, filter: 'lowpass', ff: [[0, 600], [0.5, 90]], gain: 0.35 * o.g, verb: 0.3 }); duck(t, 0.7, 0.35); },
+      pop: (t, o) => { const f = o.f || 760; voice(t, { f: [[0, f * 1.7], [0.05, f]], dur: 0.08, gain: 0.22 * o.g, pan: o.pan, soft: o.soft }); hiss(t, { dur: 0.01, filter: 'highpass', ff: 4500, gain: 0.08 * o.g, pan: o.pan, soft: o.soft }); },
+      tick: (t, o) => hiss(t, { dur: 0.016, filter: 'bandpass', ff: o.f || 3800, q: 3, gain: 0.32 * o.g, pan: o.pan, soft: o.soft }),
+      click: (t, o) => { hiss(t, { dur: 0.012, filter: 'bandpass', ff: 3200, q: 2, gain: 0.35 * o.g, pan: o.pan }); hiss(t + 0.045, { dur: 0.01, filter: 'bandpass', ff: 2400, q: 2, gain: 0.22 * o.g, pan: o.pan }); },
+      whoosh: (t, o) => { const d = o.dur || 0.35, dir = o.dir || 1; hiss(t, { color: 'pink', dur: d, filter: 'bandpass', ff: [[0, 260], [d * 0.55, o.top || 3200], [d, 520]], q: 0.75, gain: 0.5 * o.g, a: d * 0.55, pan: [-0.7 * dir, 0.7 * dir], verb: 0.12, soft: o.soft }); hiss(t + d * 0.2, { dur: d * 0.6, filter: 'highpass', ff: [[0, 3000], [d * 0.6, 7000]], gain: 0.08 * o.g, a: d * 0.3, pan: [-0.4 * dir, 0.5 * dir], soft: o.soft }); },
+      riser: (t, o) => { const d = o.dur || 0.8; hiss(t, { color: 'pink', dur: d, filter: 'bandpass', ff: [[0, 300], [d, 5200]], q: 1.1, gain: 0.32 * o.g, a: d * 0.96, verb: 0.2, soft: o.soft }); voice(t, { type: 'sawtooth', f: [[0, 110], [d, 440]], dur: d, gain: 0.06 * o.g, a: d * 0.95, filter: 'lowpass', ff: [[0, 400], [d, 2400]], soft: o.soft }); },
+      glitch: (t, o) => { const r = CM.rng('gl' + t); for (let i = 0; i < 9; i++) voice(t + i * 0.021, { type: 'square', f: 180 + r() * 2200, dur: 0.018, gain: 0.07 * o.g, a: 0.001, hold: 0.012, pan: r() * 1.4 - 0.7 }); hiss(t, { dur: 0.2, filter: 'bandpass', ff: [[0, 4000], [0.2, 900]], q: 0.7, gain: 0.18 * o.g }); hiss(t + 0.1, { dur: 0.05, color: 'brown', gain: 0.25 * o.g }); },
+      ping: (t, o) => { voice(t, { f: 'E6', dur: 0.5, gain: 0.16 * o.g, a: 0.003, verb: 0.3, pan: o.pan }); voice(t + 0.11, { f: 'B6', dur: 0.7, gain: 0.14 * o.g, a: 0.003, verb: 0.35, pan: o.pan }); },
+      send: (t, o) => { voice(t, { f: [[0, 520], [0.11, 1500]], dur: 0.13, gain: 0.14 * o.g, pan: o.pan }); hiss(t, { dur: 0.1, filter: 'highpass', ff: [[0, 2000], [0.1, 6000]], gain: 0.07 * o.g, pan: o.pan }); },
+      keys: (t, o) => { const r = CM.rng('k' + t), end = t + (o.dur || 0.4); for (let x = t; x < end; x += 0.055 + r() * 0.035) { hiss(x, { dur: 0.014, filter: 'bandpass', ff: 3200 + r() * 900, q: 3, gain: 0.2 * o.g, pan: o.pan, soft: true }); voice(x, { f: 1900 + r() * 300, dur: 0.012, gain: 0.025 * o.g, pan: o.pan, soft: true }); } },
+      // highlighter / marker swipe: grainy felt drag
+      marker: (t, o) => { const d = o.dur || 0.25, r = CM.rng('m' + t); for (let x = 0; x < d; x += 0.022 + r() * 0.012) hiss(t + x, { dur: 0.03, filter: 'bandpass', ff: 1700 + r() * 900, q: 1.4, gain: 0.16 * o.g * (0.6 + r() * 0.5), pan: o.pan, soft: o.soft }); },
+      strike: (t, o) => { hiss(t, { dur: 0.15, filter: 'bandpass', ff: [[0, 1200], [0.15, 3200]], q: 1.2, gain: 0.3 * o.g, a: 0.02, pan: o.pan }); },
+      tapeStop: (t, o) => { voice(t, { type: 'sawtooth', f: [[0, 196], [0.62, 18]], dur: 0.66, gain: 0.22 * o.g, a: 0.004, hold: 0.3, filter: 'lowpass', ff: [[0, 1800], [0.6, 160]] }); voice(t, { f: [[0, 98], [0.62, 12]], dur: 0.66, gain: 0.3 * o.g, a: 0.004, hold: 0.3 }); hiss(t, { color: 'brown', dur: 0.5, filter: 'lowpass', ff: [[0, 900], [0.5, 120]], gain: 0.18 * o.g }); },
+      stamp: (t, o) => { voice(t, { f: [[0, 160], [0.18, 48]], dur: 0.28, gain: 0.6 * o.g }); hiss(t, { dur: 0.06, filter: 'bandpass', ff: 1300, q: 1.1, gain: 0.4 * o.g }); hiss(t + 0.004, { dur: 0.014, filter: 'highpass', ff: 4200, gain: 0.25 * o.g }); },
+      shimmer: (t, o) => { ['C6', 'E6', 'G6', 'B6', 'D7', 'E7'].forEach((n, i) => voice(t + i * 0.035, { f: n, dur: 0.75, gain: 0.045 * o.g, a: 0.003, verb: 0.45, pan: (i % 2 ? 0.35 : -0.35) })); },
+      sparkle: (t, o) => { const r = CM.rng('sp' + t); for (let i = 0; i < 5; i++) voice(t + i * 0.05, { f: 2400 + r() * 2400, dur: 0.25, gain: 0.03 * o.g, a: 0.002, verb: 0.4, pan: r() * 1.2 - 0.6 }); },
+    };
+    function play(name, t, opts = {}) { const fn = S[name]; if (!fn) throw new Error('unknown sound ' + name); fn(t, Object.assign({}, opts, { g: opts.gain == null ? 1 : opts.gain })); }
+
+    // ---------------- music: half-time beat with bass and soft pad ----------------
+    function music(t0, t1, p = {}) {
+      const bpm = p.bpm || 98, step = 60 / bpm / 4, bar = step * 16, g = p.gain == null ? 1 : p.gain;
+      const roots = p.roots || ['A1', 'F1', 'C2', 'G1'];
+      const pads = p.pads || [['A3', 'C4', 'E4'], ['F3', 'A3', 'C4'], ['C4', 'E4', 'G4'], ['G3', 'B3', 'D4']];
+      let bi = 0;
+      for (let tb = t0; tb < t1 - 0.05; tb += bar, bi++) {
+        const root = roots[bi % roots.length], pad = pads[bi % pads.length], blen = Math.min(bar, t1 - tb);
+        pad.forEach((n, k) => voice(tb, { type: 'triangle', f: n, dur: blen + 0.2, gain: 0.03 * g, a: 0.3, hold: blen - 0.5, filter: 'lowpass', ff: 1100, pan: (k - 1) * 0.35, verb: 0.3, bus: 'music' }));
+        for (let s = 0; s < 16; s++) {
+          const ts = tb + s * step; if (ts >= t1 - 0.02) break;
+          if (s === 0 || s === 10) { voice(ts, { f: [[0, 150], [0.09, 46]], dur: 0.32, gain: 0.5 * g, bus: 'music' }); hiss(ts, { dur: 0.012, filter: 'highpass', ff: 3000, gain: 0.05 * g, bus: 'music' }); }
+          if (s === 4 || s === 12) { hiss(ts, { dur: 0.16, filter: 'bandpass', ff: 1700, q: 0.8, gain: 0.26 * g, verb: 0.25, bus: 'music' }); hiss(ts + 0.008, { dur: 0.05, filter: 'highpass', ff: 4500, gain: 0.1 * g, bus: 'music' }); }
+          if (s % 2 === 0) hiss(ts, { dur: s % 4 === 2 ? 0.05 : 0.028, filter: 'highpass', ff: 7500, gain: (s % 4 === 2 ? 0.06 : 0.035) * g, bus: 'music' });
+          if ([0, 3, 6, 10, 14].includes(s)) voice(ts, { type: 'triangle', f: root, dur: step * 2.6, gain: 0.2 * g, a: 0.006, hold: step, filter: 'lowpass', ff: 380, bus: 'music' });
+        }
+      }
+    }
+    function drone(t0, t1, p = {}) { const d = t1 - t0, g = p.gain == null ? 1 : p.gain; voice(t0, { f: p.note || 'A1', dur: d, gain: 0.12 * g, a: d * 0.4, hold: d * 0.4, bus: 'music' }); hiss(t0, { color: 'pink', dur: d, filter: 'bandpass', ff: 900, q: 0.5, gain: 0.03 * g, a: d * 0.5, hold: d * 0.3, bus: 'amb' }); }
+    function finish() {
+      DUCKS.sort((a, b) => a.t - b.t);
+      for (const e of DUCKS) { const s = at(e.t); if (s + e.hold < ac.currentTime) continue; duckIn.gain.setTargetAtTime(1 - e.depth, Math.max(s, ac.currentTime), 0.008); duckIn.gain.setTargetAtTime(1, s + e.hold, 0.14); }
+    }
+    return { play, voice, hiss, music, drone, duck, finish, hz, vo: VO };
+  }
+  function live(score, from, opts = {}) {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const k = kit(ac, Object.assign({}, opts, { from: from || 0, lead: 0.04 })); score(k); k.finish();
+    return () => { try { ac.close(); } catch (e) {} };
+  }
+  async function render(score, dur, sr = 48000, opts = {}) {
+    const len = Math.ceil(dur * sr), ac = new OfflineAudioContext(2, len, sr);
+    const k = kit(ac, Object.assign({}, opts, { from: 0 })); score(k); k.finish();
+    const buf = await ac.startRendering(), L = buf.getChannelData(0), R = buf.getChannelData(1), inter = new Float32Array(len * 2);
+    let peak = 0; for (let i = 0; i < len; i++) { inter[2 * i] = L[i]; inter[2 * i + 1] = R[i]; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); }
+    return { inter, peak, sr, frames: len };
+  }
+  return { kit, live, render, hz };
+})();
+
+// ---------- shared UI-style helpers (Clean Tech, Software Walkthrough, Data Story) ----------
+const W = 1280, HH = 720;
+const { clamp, lerp, span, rng, noise1, ez } = CM;
+const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+// keyframe track: K = [[t, v1, v2, ...], ...], eased in-out between keys
+function track(K, t) {
+  if (t <= K[0][0]) return K[0].slice(1);
+  for (let i = 0; i < K.length - 1; i++) { const a = K[i], b = K[i + 1]; if (t <= b[0]) { const e = ez.inout3((t - a[0]) / Math.max(1e-6, b[0] - a[0])); return a.slice(1).map((v, j) => lerp(v, b[j + 1], e)); } }
+  return K[K.length - 1].slice(1);
+}
+const textW = (c, s, font) => { c.save(); c.font = font; const w = c.measureText(s).width; c.restore(); return w; };
+const pxOf = (font) => parseFloat(/(\d+)px/.exec(font)[1]);
+// a word rises from behind a mask line into place; returns its width
+function rise(c, s, x, y, font, color, t0, t, o = {}) {
+  const w = textW(c, s, font); if (t < t0) return w;
+  const px = pxOf(font), X = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x, e = ez.outExpo(span(t, t0, t0 + (o.dur || 0.5)));
+  c.save(); c.beginPath(); c.rect(X - 12, y - px * 1.0, w + 24, px * 1.32); c.clip();
+  c.globalAlpha *= Math.min(1, e * 1.6) * (o.alpha == null ? 1 : o.alpha); c.font = font; c.fillStyle = color; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  c.fillText(s, X, y + (1 - e) * px * 0.9); c.restore(); return w;
+}
+// a line of words, each rising on its own time. words: [[text, t0, color?]]
+function riseLine(c, words, x, y, font, color, t, o = {}) {
+  const sp = textW(c, ' ', font), ws = words.map(([s]) => textW(c, s, font)), tot = ws.reduce((a, b) => a + b, 0) + sp * (words.length - 1);
+  let cx = o.align === 'center' ? x - tot / 2 : x; const boxes = [];
+  words.forEach(([s, t0, col], i) => { boxes.push({ x: cx, w: ws[i], y }); rise(c, s, cx, y, font, col || color, t0, t, { alpha: o.alpha }); cx += ws[i] + sp; });
+  return boxes;
+}
+// pill highlight behind a word box, growing from the left
+function pillBehind(c, box, font, p, color, pad = 16) {
+  if (p <= 0) return; const px = pxOf(font); c.save(); c.fillStyle = color; rr(c, box.x - pad, box.y - px * 0.88, (box.w + pad * 2) * ez.outExpo(p), px * 1.12, px * 0.26); c.fill(); c.restore();
+}
+const typed = (full, t, a, b) => full.slice(0, Math.floor(full.length * span(t, a, b)));
+function softCard(c, x, y, w, h, r, o = {}) {
+  c.save(); c.shadowColor = o.shadow || 'rgba(13,15,40,0.13)'; c.shadowBlur = o.blur == null ? 44 : o.blur; c.shadowOffsetY = o.offY == null ? 16 : o.offY;
+  c.fillStyle = o.fill || '#ffffff'; rr(c, x, y, w, h, r); c.fill(); c.restore();
+  if (o.border !== false) { c.save(); c.strokeStyle = o.border || 'rgba(13,15,20,0.08)'; c.lineWidth = 1.5; rr(c, x, y, w, h, r); c.stroke(); c.restore(); }
+}
+function cursorArrow(c, x, y, s = 1.3) {
+  c.save(); c.translate(x, y); c.scale(s, s); c.shadowColor = 'rgba(0,0,0,0.3)'; c.shadowBlur = 6; c.shadowOffsetY = 2;
+  c.fillStyle = '#111'; c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 22); c.lineTo(5.5, 17); c.lineTo(9.5, 26); c.lineTo(13, 24.5); c.lineTo(9, 15.5); c.lineTo(16, 15.5); c.closePath(); c.fill(); c.shadowColor = 'transparent'; c.stroke(); c.restore();
+}
+function checkMark(c, x, y, r, p, fill = '#18b46b') {
+  if (p <= 0) return; const s = ez.back(clamp(p), 2.2); c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = fill; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+  c.strokeStyle = '#fff'; c.lineWidth = r * 0.24; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(-r * 0.42, 0.02 * r); c.lineTo(-r * 0.1, r * 0.32); c.lineTo(r * 0.45, -r * 0.3); c.stroke(); c.restore();
+}
+// scenes on transparent layers, with cuts between them
+const LA = CM.layer(W, HH), LB = CM.layer(W, HH);
+function sceneLayer(L, draw, t) { const x = L.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.filter = 'none'; x.clearRect(0, 0, W, HH); draw(x, t); return L; }
+function composite(ctx, t, SCENES, CUTS, background) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+  background(ctx, t);
+  let idx = 0; for (const c of CUTS) if (t >= c.t) idx++;
+  const cut = CUTS.find((c) => t >= c.t && t < c.t + c.d);
+  if (!cut) { ctx.drawImage(sceneLayer(LA, SCENES[idx], t), 0, 0); return; }
+  const u = (t - cut.t) / cut.d, e = ez.inout3(u), A = sceneLayer(LA, SCENES[idx - 1], t), B = sceneLayer(LB, SCENES[idx], t);
+  if (cut.type === 'push') {
+    const dir = cut.dir || 1, s = 1 - 0.05 * Math.sin(Math.PI * u);
+    for (const [L, off] of [[A, -e * W * dir], [B, (1 - e) * W * dir]]) { ctx.save(); ctx.translate(640 + off, 360); ctx.scale(s, s); ctx.drawImage(L, -640, -360); ctx.restore(); }
+  } else if (cut.type === 'zoom') {
+    const z = lerp(1, 3.2, ez.in3(clamp(u / 0.65))); ctx.save(); ctx.globalAlpha = 1 - span(u, 0.38, 0.65); ctx.translate(cut.x, cut.y); ctx.scale(z, z); ctx.drawImage(A, -cut.x, -cut.y); ctx.restore();
+    const zb = lerp(1.1, 1, ez.out3(span(u, 0.35, 1))); ctx.save(); ctx.globalAlpha = span(u, 0.35, 0.72); ctx.translate(640, 360); ctx.scale(zb, zb); ctx.drawImage(B, -640, -360); ctx.restore();
+  } else if (cut.type === 'up') {
+    ctx.save(); ctx.globalAlpha = 1 - e; ctx.drawImage(A, 0, -60 * e); ctx.restore(); ctx.save(); ctx.globalAlpha = e; ctx.drawImage(B, 0, 70 * (1 - e)); ctx.restore();
+  } else { ctx.save(); ctx.globalAlpha = 1 - e; ctx.drawImage(A, 0, 0); ctx.globalAlpha = e; ctx.drawImage(B, 0, 0); ctx.restore(); }
+}
+// a soft synth pad and light percussion on the music bus (for scores)
+function padBed(k, t0, t1, o = {}) {
+  const bpm = o.bpm || 90, beat = 60 / bpm, bar = beat * 4, chords = o.chords, g = o.gain == null ? 1 : o.gain;
+  let i = 0;
+  for (let tb = t0; tb < t1 - 0.1; tb += bar, i++) {
+    const ch = chords[i % chords.length], len = Math.min(bar, t1 - tb);
+    ch.forEach((n, j) => { k.voice(tb, { type: 'triangle', f: n, dur: len + 0.4, gain: 0.026 * g, a: 0.5, hold: Math.max(0, len - 0.9), filter: 'lowpass', ff: o.cut || 1300, pan: (j - (ch.length - 1) / 2) * 0.3, verb: 0.3, bus: 'music' }); });
+    k.voice(tb, { f: k.hz(ch[0]) / 2, dur: len + 0.2, gain: 0.05 * g, a: 0.3, hold: Math.max(0, len - 0.6), bus: 'music' });
+    for (let b = 0; b < 8; b++) {
+      const ts = tb + b * beat / 2; if (ts >= t1 - 0.05) break;
+      if (o.hats && ts >= o.hats[0] && ts < o.hats[1]) k.hiss(ts, { dur: b % 2 ? 0.03 : 0.045, filter: 'highpass', ff: 8000, gain: (b % 2 ? 0.014 : 0.022) * g, bus: 'music' });
+      if (o.kick && ts >= o.kick[0] && ts < o.kick[1] && (b === 0 || b === 4)) k.voice(ts, { f: [[0, 120], [0.09, 46]], dur: 0.26, gain: 0.16 * g, bus: 'music' });
+    }
+  }
+}
+// =====================================================================================================
+// STYLE: Software Walkthrough
+// A screen-recording style tutorial built entirely in code: an app window on a soft gradient desktop,
+// a real-feeling cursor with click ripples, a camera that zooms into what matters, spotlight cutouts,
+// numbered step callouts and a calm pad underneath. Story: a student's main flow in Rayyan's
+// MK Volunteers portal (frontendatmkv + backendatmkv, seeded demo data): log in, open Physics chapter 1,
+// mark it complete, take its quick-check quiz, see the score and the progress page.
+// =====================================================================================================
+const C = { ink: '#14161c', mute: '#6a6f7c', faint: '#a3a8b4', line: '#e8eaef', side: '#f8f9fb', bar: '#f3f4f7', acc: '#5b5bf6', accDeep: '#4646e0', accSoft: '#ecebff', green: '#1fb46e', greenSoft: '#e4f6ec', yellow: '#ffd60a', dark: 'rgba(14,16,26,0.92)',
+  // MK Volunteers' own palette (src/app/globals.css)
+  g7: '#006634', g8: '#00522a', g5: '#1a7a4d', g50: '#e6f2ec', g100: '#cce6da', h: '#1f2937', body: '#4b5563', gmute: '#6b7280', bd: '#e5e7eb', track: '#f0f1f3' };
+const SANS = (px, w = 500) => `${w} ${px}px "DM Sans", system-ui, sans-serif`, MONO = (px, w = 500) => `${w} ${px}px "DM Mono", ui-monospace, monospace`;
+const WIN = { x: 80, y: 50, w: 1120, h: 620 }, MX = 300, MR = 1180, QX = 360, QR = 1120;
+
+// ---------- the timeline: picture and sound both read these ----------
+const TL = {
+  D: 33.0,
+  intro: { tag: 0.1, w1: [0.25, 0.4, 0.5], w2: [0.6, 0.72, 0.82, 0.92], meta: 1.1, out: [1.9, 2.3], win: [2.0, 2.6] },
+  steps: [2.5, 6.9, 11.2, 14.9, 20.2], stepsOut: 29.0,
+  //        email pw   login subj phys  ch1   done  take  start phys  next  true  next  input submq submit progress
+  clicks: [3.2, 4.7, 5.95, 7.5, 8.7, 10.0, 12.1, 15.5, 16.6, 17.7, 18.6, 19.5, 20.6, 21.2, 22.2, 23.1, 25.6],
+  typeEmail: [3.35, 4.35], typePw: [4.85, 5.35], typeAns: [21.35, 21.5],
+  toast: [12.25, 14.5], modal: [22.3, 23.15], ring: [23.45, 24.45], count: [25.85, 26.75],
+  outro: { card: 29.2, w1: 29.35, w2: 29.8 },
+};
+const K = { email: 0, pw: 1, login: 2, subjects: 3, physics: 4, ch1: 5, complete: 6, take: 7, start: 8, optPhys: 9, next1: 10, optTrue: 11, next2: 12, input: 13, submitQ: 14, submit: 15, progress: 16 };
+const ck = (n) => TL.clicks[K[n]];
+const CAM = [[0, 640, 360, 1], [2.7, 640, 360, 1], [3.2, 905, 380, 1.4], [5.95, 905, 380, 1.4], [6.5, 640, 360, 1], [7.0, 640, 360, 1],
+  [7.5, 600, 370, 1.1], [8.9, 600, 370, 1.1], [9.4, 700, 380, 1.25], [10.3, 700, 380, 1.25], [10.9, 640, 360, 1],
+  [11.5, 640, 360, 1], [12.0, 880, 260, 1.6], [12.7, 880, 260, 1.6], [13.2, 820, 450, 1.25], [14.3, 820, 450, 1.25], [14.9, 640, 360, 1],
+  [15.6, 640, 360, 1], [16.1, 700, 330, 1.25], [16.7, 700, 330, 1.25], [17.2, 740, 420, 1.3], [22.0, 740, 420, 1.3],
+  [22.5, 640, 380, 1.15], [23.25, 640, 380, 1.15], [23.7, 700, 300, 1.35], [24.9, 700, 300, 1.35], [25.4, 640, 360, 1],
+  [25.8, 640, 360, 1], [26.3, 700, 360, 1.2], [28.8, 700, 360, 1.2], [29.4, 640, 380, 0.95], [33.0, 640, 380, 0.93]];
+const CURSOR = [[2.4, 640, 700], [3.05, 860, 340], [3.3, 860, 340], [4.55, 860, 432], [4.8, 860, 432], [5.8, 920, 530], [6.1, 920, 530],
+  [7.35, 150, 222], [7.6, 150, 222], [8.55, 430, 372], [8.8, 430, 372], [9.85, 560, 376], [10.1, 560, 376],
+  [11.95, 1060, 230], [12.3, 1060, 230], [13.2, 980, 330], [15.3, 1114, 522], [15.6, 1114, 522],
+  [16.45, 442, 407], [16.7, 442, 407], [17.55, 520, 361], [17.8, 520, 361], [18.45, 1048, 568], [18.7, 1048, 568],
+  [19.35, 520, 361], [19.6, 520, 361], [20.45, 1048, 488], [20.7, 1048, 488], [21.05, 600, 363], [21.6, 600, 363],
+  [22.05, 1028, 434], [22.3, 1028, 434], [22.95, 805, 433], [23.2, 805, 433], [23.9, 860, 590], [25.45, 150, 354], [25.7, 150, 354], [26.5, 620, 480], [29.0, 620, 480]];
+const STEP_NAMES = ['Log in', 'Open a chapter', 'Mark it complete', 'Take the quiz', 'Submit and see progress'];
+const pressed = (t) => TL.clicks.some((c) => t > c - 0.02 && t < c + 0.1);
+const press = (t, ct) => 1 - 0.06 * Math.sin(Math.PI * span(t, ct, ct + 0.2));
+
+// which screen is showing, and since when
+function pageAt(t) {
+  const P = [['login', 0], ['dash', ck('login') + 0.1], ['subjects', ck('subjects') + 0.08], ['physics', ck('physics') + 0.08], ['chapter', ck('ch1') + 0.08],
+    ['intro', ck('take') + 0.08], ['quiz', ck('start') + 0.08], ['result', ck('submit') + 0.15], ['progress', ck('progress') + 0.08]];
+  let p = P[0]; for (const q of P) if (t >= q[1]) p = q; return { id: p[0], t0: p[1] };
+}
+const NAV_OF = { dash: 0, subjects: 1, physics: 1, chapter: 1, intro: 2, quiz: 2, result: 2, progress: 4 };
+
+// ---------- desktop ----------
+function wallpaper(c, t) {
+  const g = c.createLinearGradient(0, 0, W, HH); g.addColorStop(0, '#3b3f8f'); g.addColorStop(0.55, '#2a6f8f'); g.addColorStop(1, '#1c8a7a'); c.fillStyle = g; c.fillRect(-400, -400, W + 800, HH + 800);
+  const b = c.createRadialGradient(300 + Math.sin(t * 0.25) * 80, 140, 0, 300, 140, 700); b.addColorStop(0, 'rgba(255,255,255,0.16)'); b.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = b; c.fillRect(-400, -400, W + 800, HH + 800);
+  const b2 = c.createRadialGradient(1100, 640 + Math.cos(t * 0.2) * 40, 0, 1100, 640, 600); b2.addColorStop(0, 'rgba(120,255,214,0.14)'); b2.addColorStop(1, 'rgba(120,255,214,0)'); c.fillStyle = b2; c.fillRect(-400, -400, W + 800, HH + 800);
+}
+
+// ---------- small drawing kit for this app ----------
+function txt(c, s, x, y, font, color, align = 'left') { c.font = font; c.fillStyle = color; c.textAlign = align; c.fillText(s, x, y); c.textAlign = 'left'; }
+function wrap(c, s, maxW, font) { c.font = font; const out = []; let line = ''; for (const w of s.split(' ')) { const tr = line ? line + ' ' + w : w; if (c.measureText(tr).width > maxW && line) { out.push(line); line = w; } else line = tr; } if (line) out.push(line); return out; }
+function card(c, x, y, w, h, o = {}) { c.fillStyle = o.fill || '#fff'; rr(c, x, y, w, h, o.r || 12); c.fill(); c.strokeStyle = o.stroke || C.bd; c.lineWidth = o.lw || 1.2; rr(c, x, y, w, h, o.r || 12); c.stroke(); }
+function bar(c, x, y, w, p, h = 6) { c.fillStyle = C.track; rr(c, x, y, w, h, h / 2); c.fill(); if (p > 0) { c.fillStyle = C.g7; rr(c, x, y, Math.max(h, w * p), h, h / 2); c.fill(); } }
+function btn(c, cx, cy, w, h, label, o = {}) {
+  const s = o.s == null ? 1 : o.s; c.save(); c.translate(cx, cy); c.scale(s, s);
+  if (o.outline) { c.fillStyle = '#fff'; rr(c, -w / 2, -h / 2, w, h, 8); c.fill(); c.strokeStyle = C.g7; c.lineWidth = 1.5; rr(c, -w / 2, -h / 2, w, h, 8); c.stroke(); }
+  else if (!o.ghost) { c.fillStyle = o.fill || C.g7; rr(c, -w / 2, -h / 2, w, h, 8); c.fill(); }
+  const col = o.color || (o.outline ? C.g7 : o.ghost ? C.gmute : '#fff'); c.font = SANS(o.px || 17, 600); const tw = c.measureText(label).width, iw = o.icon ? 24 : 0, ia = o.iconAfter ? 24 : 0, x0 = -(tw + iw + ia) / 2;
+  if (o.icon) icon(c, o.icon, x0 + 9, 0, 17, col);
+  txt(c, label, x0 + iw, (o.px || 17) * 0.36, SANS(o.px || 17, 600), col);
+  if (o.iconAfter) icon(c, o.iconAfter, x0 + iw + tw + 15, 0, 17, col);
+  c.restore();
+}
+// lucide-like line icons, centred on x,y
+function icon(c, n, x, y, s, col, lw = 1.8) {
+  c.save(); c.translate(x, y); const k = s / 24; c.scale(k, k); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw / k * 0.9; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+  const P = (pts, close) => { c.moveTo(pts[0][0] - 12, pts[0][1] - 12); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0] - 12, pts[i][1] - 12); if (close) c.closePath(); };
+  const arc = (x0, y0, r, a = 0, b = 7) => { c.moveTo(x0 - 12 + r * Math.cos(a), y0 - 12 + r * Math.sin(a)); c.arc(x0 - 12, y0 - 12, r, a, b); };
+  switch (n) {
+    case 'home': P([[3, 10], [12, 3], [21, 10], [21, 21], [3, 21]], true); P([[9, 21], [9, 14], [15, 14], [15, 21]]); break;
+    case 'book': P([[2, 4], [9, 4], [12, 6], [12, 21], [9, 19], [2, 19]], true); P([[22, 4], [15, 4], [12, 6]]); P([[12, 21], [15, 19], [22, 19], [22, 4]]); break;
+    case 'quiz': P([[14, 2], [6, 2], [4, 4], [4, 20], [6, 22], [18, 22], [20, 20], [20, 8], [14, 2]]); c.moveTo(-2.5, -3); c.arc(0, -2.5, 2.5, Math.PI, 0.4 * Math.PI); c.lineTo(0, 2); arc(12, 17.2, 0.3); break;
+    case 'download': P([[12, 3], [12, 15]]); P([[7, 10], [12, 15], [17, 10]]); P([[3, 15], [3, 21], [21, 21], [21, 15]]); break;
+    case 'chart': P([[3, 3], [3, 21], [21, 21]]); P([[8, 17], [8, 13]]); P([[13, 17], [13, 8]]); P([[18, 17], [18, 11]]); break;
+    case 'help': arc(12, 12, 10); c.moveTo(-2.6, -2.5); c.arc(0, -2.5, 2.6, Math.PI, 0.4 * Math.PI); c.lineTo(0, 1.5); arc(12, 17.2, 0.3); break;
+    case 'flame': c.moveTo(0, 9); c.bezierCurveTo(-8, 9, -8, 0, -4, -4); c.bezierCurveTo(-4, 0, -1, 1, 0, -1); c.bezierCurveTo(0, -5, 2, -8, 1, -10); c.bezierCurveTo(6, -6, 8, -1, 7, 3); c.bezierCurveTo(6, 7, 3, 9, 0, 9); break;
+    case 'trophy': P([[7, 3], [17, 3], [17, 9]]); c.moveTo(-5, -9); c.lineTo(-5, -3); c.arc(0, -3, 5, Math.PI, 0, true); c.lineTo(5, -9); P([[12, 14], [12, 18]]); P([[7, 21], [17, 21]]); P([[9, 18], [15, 18]]); arc(4.5, 7, 2.5, Math.PI / 2, Math.PI * 1.5); arc(19.5, 7, 2.5, -Math.PI / 2, Math.PI / 2); break;
+    case 'clock': arc(12, 12, 10); P([[12, 6], [12, 12], [16, 14]]); break;
+    case 'timer': arc(12, 14, 8); P([[10, 2], [14, 2]]); P([[12, 14], [15, 11]]); break;
+    case 'megaphone': P([[3, 11], [18, 5], [18, 19], [3, 13]], true); P([[11.6, 16.8], [11, 20], [7, 19], [7.5, 14.5]]); break;
+    case 'file': P([[14, 2], [6, 2], [4, 4], [4, 20], [6, 22], [18, 22], [20, 20], [20, 8], [14, 2]]); P([[14, 2], [14, 8], [20, 8]]); P([[8, 13], [16, 13]]); P([[8, 17], [16, 17]]); break;
+    case 'play': arc(12, 12, 10); P([[10, 8], [16, 12], [10, 16]], true); break;
+    case 'check': arc(12, 12, 10); P([[8, 12], [11, 15], [16, 9]]); break;
+    case 'left': P([[19, 12], [5, 12]]); P([[12, 19], [5, 12], [12, 5]]); break;
+    case 'right': P([[5, 12], [19, 12]]); P([[12, 5], [19, 12], [12, 19]]); break;
+    case 'send': P([[22, 2], [15, 22], [11, 13], [2, 9]], true); P([[22, 2], [11, 13]]); break;
+    case 'list': P([[3, 6], [5, 8], [8, 4]]); P([[3, 15], [5, 17], [8, 13]]); P([[12, 6], [21, 6]]); P([[12, 12], [21, 12]]); P([[12, 18], [21, 18]]); break;
+    case 'redo': c.arc(0, 0, 9, -Math.PI * 0.95, Math.PI * 0.75); P([[3, 3], [3, 9], [9, 9]]); break;
+    case 'bell': c.moveTo(-6, 4); c.lineTo(-6, -2); c.arc(0, -2, 6, Math.PI, 0); c.lineTo(6, 4); c.lineTo(8, 6); c.lineTo(-8, 6); c.closePath(); P([[10, 21], [14, 21]]); break;
+    case 'moon': c.moveTo(8, -3); c.arc(0, 0, 9, -0.35, Math.PI * 1.6); c.arc(4, -4, 6.5, Math.PI * 1.35, 0.25, true); break;
+    case 'x': P([[6, 6], [18, 18]]); P([[18, 6], [6, 18]]); break;
+    case 'search': arc(11, 11, 7); P([[16, 16], [21, 21]]); break;
+  }
+  c.stroke(); c.restore();
+}
+function tile(c, x, y, n, s = 40) { c.fillStyle = C.g50; rr(c, x, y, s, s, 9); c.fill(); icon(c, n, x + s / 2, y + s / 2, s * 0.5, C.g7); }
+// the MK Volunteers mark: cream frame, blue-to-green panel, two reaching hands
+function logoMark(c, x, y, s) {
+  c.save(); c.translate(x, y); const k = s / 100; c.scale(k, k);
+  c.fillStyle = '#fdf0c2'; rr(c, 0, 0, 100, 110, 12); c.fill();
+  const g = c.createLinearGradient(8, 8, 92, 102); g.addColorStop(0, '#0d5a9c'); g.addColorStop(0.55, '#0b6a4a'); g.addColorStop(1, '#006634'); c.fillStyle = g; rr(c, 9, 8, 82, 94, 8); c.fill();
+  c.strokeStyle = '#fdf0c2'; c.fillStyle = '#fdf0c2'; c.lineCap = 'round'; c.lineJoin = 'round';
+  const hand = (ax, ay, px, py, dir) => {
+    c.lineWidth = 10; c.beginPath(); c.moveTo(ax, ay); c.lineTo(px, py); c.stroke();
+    c.beginPath(); c.ellipse(px, py, 8, 6, -0.75, 0, 7); c.fill(); c.lineWidth = 3.5;
+    [[-0.2, 13], [0.25, 14], [0.7, 12], [1.25, 9]].forEach(([a, l]) => { const ang = -0.75 + (dir > 0 ? -1 : 1) * 0.9 + a * dir - (dir > 0 ? 0 : Math.PI); c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(ang) * l, py + Math.sin(ang) * l); c.stroke(); });
+  };
+  hand(16, 108, 36, 80, 1); hand(92, 8, 66, 40, -1);
+  c.restore();
+}
+
+// ---------- app pieces ----------
+function loginPage(c, t) {
+  const { x, y, w, h } = WIN, top = y + 40;
+  c.fillStyle = '#fff'; c.fillRect(x, top, w, h - 40);
+  c.fillStyle = C.g7; c.fillRect(x, top, 560, h - 40);
+  c.save(); c.beginPath(); c.rect(x, top, 560, h - 40); c.clip();
+  c.fillStyle = 'rgba(255,255,255,0.06)'; c.beginPath(); c.arc(360, 360, 260, 0, 7); c.fill(); c.beginPath(); c.arc(360, 360, 185, 0, 7); c.fill(); c.restore();
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.25)'; c.shadowBlur = 24; c.shadowOffsetY = 8; logoMark(c, 300, 196, 120); c.restore();
+  c.save(); c.letterSpacing = '1px'; txt(c, 'MK VOLUNTEERS', 360, 376, SANS(36, 700), '#fff', 'center'); c.restore();
+  txt(c, 'Free, high-quality education —', 360, 410, SANS(18, 400), 'rgba(255,255,255,0.85)', 'center');
+  txt(c, 'for every student.', 360, 434, SANS(18, 400), 'rgba(255,255,255,0.85)', 'center');
+  txt(c, 'We are the agents of positive change', 360, 636, SANS(18, 600), 'rgba(255,255,255,0.9)', 'center');
+  // form card
+  card(c, 690, 150, 460, 456, { r: 16 });
+  txt(c, 'Welcome back', 724, 208, SANS(30, 700), C.g7); txt(c, 'Log in to continue learning', 724, 238, SANS(19, 400), C.gmute);
+  const focusE = t > ck('email') && t < ck('pw'), focusP = t > ck('pw') && t < ck('login');
+  txt(c, 'Email', 724, 284, SANS(17, 500), C.h);
+  c.strokeStyle = focusE ? C.g7 : '#d1d5db'; c.lineWidth = focusE ? 2.2 : 1.4; rr(c, 724, 296, 392, 50, 9); c.stroke();
+  const em = typed('student@mkv.local', t, ...TL.typeEmail); txt(c, em || 'you@example.com', 740, 328, SANS(19, em ? 500 : 400), em ? C.h : C.faint);
+  if (focusE && Math.floor(t * 2.4) % 2 === 0) { c.font = SANS(19, 500); c.fillStyle = C.g7; c.fillRect(741 + (em ? c.measureText(em).width : 0), 310, 2, 24); }
+  txt(c, 'Password', 724, 380, SANS(17, 500), C.h);
+  c.strokeStyle = focusP ? C.g7 : '#d1d5db'; c.lineWidth = focusP ? 2.2 : 1.4; rr(c, 724, 392, 392, 50, 9); c.stroke();
+  const n = Math.floor(11 * span(t, ...TL.typePw)); c.fillStyle = C.h; for (let i = 0; i < n; i++) { c.beginPath(); c.arc(746 + i * 15, 417, 4.5, 0, 7); c.fill(); }
+  if (focusP && Math.floor(t * 2.4) % 2 === 0) { c.fillStyle = C.g7; c.fillRect(741 + n * 15, 405, 2, 24); }
+  txt(c, 'Forgot password?', 1116, 478, SANS(17, 500), C.g7, 'right');
+  btn(c, 920, 528, 392, 50, 'Log in', { s: press(t, ck('login')), px: 19 });
+  txt(c, "Don't have an account?", 900, 584, SANS(17, 400), C.gmute, 'right'); txt(c, 'Sign up', 908, 584, SANS(17, 600), C.g7);
+}
+function shell(c, t, P) {
+  const { x, y, w, h } = WIN, top = y + 40;
+  c.fillStyle = '#fff'; c.fillRect(x, top, w, h - 40);
+  c.fillStyle = C.bd; c.fillRect(270, top, 1.2, h - 40); c.fillRect(271, 136, MR - 271 + 20, 1.2);
+  // logo
+  logoMark(c, 98, 100, 30); txt(c, 'MUSBAT KAAM', 138, 115, SANS(15, 700), '#0d5c3a'); txt(c, 'VOLUNTEERS', 138, 134, SANS(17, 700), '#0d5c3a');
+  const act = NAV_OF[P.id];
+  [['home', 'Dashboard'], ['book', 'Subjects'], ['quiz', 'Quizzes'], ['download', 'Downloads'], ['chart', 'Progress'], ['help', 'Questions']].forEach(([ic, n], i) => {
+    const yy = 182 + i * 44, on = i === act;
+    if (on) { c.fillStyle = C.g50; rr(c, 92, yy - 24, 166, 38, 9); c.fill(); }
+    icon(c, ic, 114, yy - 5, 19, on ? C.g7 : C.body); txt(c, n, 134, yy + 1, SANS(18, on ? 600 : 500), on ? C.g7 : C.body);
+  });
+  // top bar
+  icon(c, 'moon', 1066, 113, 20, C.body); icon(c, 'bell', 1104, 113, 20, C.body);
+  c.fillStyle = C.g7; c.beginPath(); c.arc(1146, 113, 17, 0, 7); c.fill(); txt(c, 'SO', 1146, 118, SANS(13, 700), '#fff', 'center');
+  c.strokeStyle = C.body; c.lineWidth = 1.6; c.beginPath(); c.moveTo(1171, 110); c.lineTo(1175, 114); c.lineTo(1179, 110); c.stroke();
+}
+function pageHead(c, title, sub) { txt(c, title, MX, 184, SANS(28, 700), C.h); txt(c, sub, MX, 213, SANS(18, 400), C.gmute); }
+const SUBJ = [['Physics', '9-10', 'Motion, forces, energy and waves for classes 9 and 10.'], ['Chemistry', '9-10', 'Matter, atomic structure and chemical bonding.'], ['Mathematics', '9-10', 'Algebra, sets, logarithms and geometry.'], ['Biology', '11-12', 'Cells, biomolecules, enzymes and bioenergetics.']];
+const QUIZ = 'Physical Quantities and Measurement - quick check';
+function statCard(c, x, y, w, h, ic, label, val, sub) {
+  card(c, x, y, w, h); tile(c, x + 16, y + (h - 42) / 2, ic, 42);
+  txt(c, label, x + 72, y + 32, SANS(15, 500), C.gmute); txt(c, val, x + 72, y + 64, SANS(27, 700), C.h); if (sub) txt(c, sub, x + 72, y + 83, SANS(13, 400), C.gmute);
+}
+function dashPage(c, t) {
+  pageHead(c, 'Good morning, Student', 'Here is where you left off.');
+  [['flame', 'Day streak', '0', 'Best: 0'], ['chart', 'Overall progress', '0%', '0/16 chapters'], ['quiz', 'Quizzes taken', '0', ''], ['trophy', 'Average score', '—', '']].forEach(([ic, l, v, s], i) => statCard(c, MX + i * 224, 234, 208, 96, ic, l, v, s));
+  card(c, MX, 348, 560, 300); tile(c, MX + 20, 366, 'book', 38); txt(c, 'My subjects', MX + 72, 392, SANS(19, 600), C.h); txt(c, 'View all', MX + 540, 390, SANS(16, 500), C.g7, 'right');
+  SUBJ.forEach(([n], i) => { const yy = 444 + i * 52; txt(c, `${n} (0/4)`, MX + 20, yy, SANS(17, 400), C.h); txt(c, '0%', MX + 540, yy, SANS(16, 500), C.g7, 'right'); bar(c, MX + 20, yy + 12, 520, 0); });
+  card(c, 876, 348, 304, 300); tile(c, 896, 366, 'megaphone', 38); txt(c, 'Announcements', 948, 392, SANS(19, 600), C.h);
+  txt(c, 'Welcome to MK Volunteers', 896, 446, SANS(17, 600), C.h);
+  wrap(c, 'New lectures and quizzes are added every week. Ask your volunteer if you get stuck.', 264, SANS(15, 400)).forEach((l, i) => txt(c, l, 896, 474 + i * 21, SANS(15, 400), C.body));
+}
+function subjectsPage(c, t) {
+  pageHead(c, 'Subjects', 'Pick a subject to see its chapters, lectures and quizzes.');
+  c.strokeStyle = '#d1d5db'; c.lineWidth = 1.3; rr(c, MX, 232, 578, 44, 9); c.stroke(); txt(c, 'Search subjects', MX + 16, 260, SANS(17, 400), C.faint);
+  rr(c, 892, 232, 168, 44, 9); c.stroke(); txt(c, 'All classes', 908, 260, SANS(17, 400), C.h);
+  c.fillStyle = C.g7; rr(c, 1072, 232, 108, 44, 9); c.fill(); icon(c, 'search', 1096, 254, 17, '#fff'); txt(c, 'Search', 1110, 260, SANS(17, 600), '#fff');
+  SUBJ.forEach(([n, g, d], i) => {
+    const x = MX + (i % 3) * 299, y = 292 + Math.floor(i / 3) * 174, w = 282, h = 160, hov = i === 0 && t > 8.5;
+    c.save(); if (i === 0) { const s = press(t, ck('physics')); c.translate(x + w / 2, y + h / 2); c.scale(s, s); c.translate(-x - w / 2, -y - h / 2); }
+    card(c, x, y, w, h, { stroke: hov ? C.g5 : C.bd, lw: hov ? 2 : 1.2 }); tile(c, x + 18, y + 18, 'book', 38); txt(c, 'Class ' + g, x + w - 18, y + 36, SANS(14, 400), C.gmute, 'right');
+    txt(c, n, x + 18, y + 78, SANS(21, 700), C.h);
+    wrap(c, d, w - 36, SANS(15, 400)).slice(0, 2).forEach((l, j) => txt(c, l, x + 18, y + 102 + j * 20, SANS(15, 400), C.body));
+    txt(c, '4 chapters · 0 lectures', x + 18, y + 140, SANS(14, 400), C.gmute); bar(c, x + 18, y + 148, w - 36, 0);
+    c.restore();
+  });
+}
+function physicsPage(c, t) {
+  icon(c, 'left', MX + 8, 166, 16, C.g7); txt(c, 'All subjects', MX + 22, 172, SANS(17, 500), C.g7);
+  txt(c, 'Physics', MX, 210, SANS(28, 700), C.h); txt(c, 'Motion, forces, energy and waves for classes 9 and 10.', MX, 238, SANS(18, 400), C.gmute);
+  card(c, MX, 254, 880, 58); txt(c, '0 of 4 chapters completed', MX + 20, 280, SANS(17, 500), C.h); txt(c, '0%', MR - 20, 280, SANS(17, 600), C.g7, 'right'); bar(c, MX + 20, 292, 840, 0);
+  ['Physical Quantities and Measurement', 'Kinematics', 'Dynamics', 'Turning Effect of Forces'].forEach((n, i) => {
+    const y = 326 + i * 84, hov = i === 0 && t > 9.8; c.save();
+    if (i === 0) { const s = press(t, ck('ch1')); c.translate(740, y + 38); c.scale(s, s); c.translate(-740, -y - 38); }
+    card(c, MX, y, 880, 74, { stroke: hov ? C.g5 : C.bd, lw: hov ? 2 : 1.2, fill: hov ? '#fbfdfc' : '#fff' });
+    c.strokeStyle = '#9ca3af'; c.lineWidth = 1.6; c.beginPath(); c.arc(MX + 30, y + 37, 11, 0, 7); c.stroke();
+    txt(c, `Chapter ${i + 1}`, MX + 58, y + 22, SANS(14, 400), C.gmute); txt(c, n, MX + 58, y + 46, SANS(20, 600), C.h);
+    txt(c, `0 lectures · ${i === 0 ? '1 quiz' : '0 quizzes'}`, MX + 58, y + 66, SANS(14, 400), C.gmute); c.restore();
+  });
+}
+function chapterPage(c, t) {
+  icon(c, 'left', MX + 8, 166, 16, C.g7); txt(c, 'Physics', MX + 22, 172, SANS(17, 500), C.g7);
+  txt(c, 'Physics · Chapter 1', MX, 198, SANS(16, 500), C.g7); txt(c, 'Physical Quantities and Measurement', MX, 230, SANS(28, 700), C.h); txt(c, 'Chapter 1 of Physics.', MX, 258, SANS(18, 400), C.gmute);
+  const done = t > ck('complete') + 0.05;
+  if (!done) btn(c, 1060, 228, 236, 44, 'Mark chapter complete', { icon: 'check', s: press(t, ck('complete')), px: 16 });
+  else { const s = ez.back(span(t, ck('complete') + 0.05, ck('complete') + 0.35), 2); c.save(); c.translate(1110, 228); c.scale(s, s); c.fillStyle = C.g50; rr(c, -66, -18, 132, 36, 18); c.fill(); icon(c, 'check', -40, 0, 17, C.g7); txt(c, 'Completed', -26, 6, SANS(16, 600), C.g7); c.restore(); }
+  [['file', 'Notes', 'No notes for this chapter yet.'], ['play', 'Video lectures', 'No lectures for this chapter yet.']].forEach(([ic, n, e], i) => {
+    const y = 280 + i * 92; card(c, MX, y, 880, 80); tile(c, MX + 18, y + 16, ic, 38); txt(c, n, MX + 70, y + 42, SANS(19, 600), C.h); txt(c, e, MX + 290, y + 42, SANS(17, 400), C.gmute);
+  });
+  card(c, MX, 464, 880, 116); tile(c, MX + 18, 480, 'quiz', 38); txt(c, 'Chapter quiz', MX + 70, 506, SANS(19, 600), C.h);
+  txt(c, QUIZ, MX + 20, 548, SANS(18, 500), C.h); txt(c, '3 questions · 5 min', MX + 20, 570, SANS(14, 400), C.gmute);
+  btn(c, 1114, 538, 100, 38, 'Take quiz', { s: press(t, ck('take')), px: 16 });
+  card(c, MX, 594, 880, 70); tile(c, MX + 18, 610, 'list', 38); txt(c, 'Assignments', MX + 70, 636, SANS(19, 600), C.h);
+}
+function introPage(c, t) {
+  icon(c, 'left', QX + 8, 166, 16, C.g7); txt(c, 'Back to quizzes', QX + 22, 172, SANS(17, 500), C.g7);
+  card(c, QX, 190, 760, 256, { r: 14 });
+  txt(c, QUIZ, QX + 24, 232, SANS(24, 700), C.h); txt(c, 'Five-minute quiz on physical quantities and measurement.', QX + 24, 262, SANS(18, 400), C.gmute);
+  [['list', '3 questions'], ['clock', '5 minutes'], ['redo', '0 of 3 attempts used']].forEach(([ic, l], i) => { const x = QX + 24 + i * 242; c.fillStyle = '#f6f7f9'; rr(c, x, 282, 228, 40, 8); c.fill(); icon(c, ic, x + 22, 302, 17, C.g7); txt(c, l, x + 40, 308, SANS(16, 500), C.body); });
+  txt(c, 'The timer starts when you press Start and keeps running', QX + 24, 350, SANS(16, 400), C.body);
+  txt(c, 'if you leave the page.', QX + 24, 372, SANS(16, 400), C.body);
+  btn(c, 442, 405, 116, 42, 'Start quiz', { s: press(t, ck('start')), px: 17 });
+}
+const Q0END = [540, 440, 386];
+const QS = [
+  { p: 'Which subject is "Physical Quantities and Measurement" part of?', o: ['Physics', 'Chemistry', 'Mathematics', 'Biology'], pick: 'optPhys' },
+  { p: 'Revising a chapter right after studying it helps you remember it.', o: ['True', 'False'], pick: 'optTrue' },
+  { p: 'Type the number of this chapter (digits).', input: true },
+];
+function quizPage(c, t) {
+  const q = t < ck('next1') + 0.1 ? 0 : t < ck('next2') + 0.1 ? 1 : 2, qt0 = q === 0 ? 0 : ck(q === 1 ? 'next1' : 'next2') + 0.1;
+  const ans = [t > ck('optPhys'), t > ck('optTrue'), t > TL.typeAns[1]], nAns = ans.filter(Boolean).length;
+  card(c, QX, 146, 760, 62, { r: 12 }); txt(c, QUIZ, QX + 18, 172, SANS(18, 600), C.h); txt(c, `${nAns} of 3 answered`, QX + 18, 195, SANS(14, 400), C.gmute);
+  const sec = Math.max(0, 299 - Math.floor(t - (ck('start') + 0.1))); c.fillStyle = C.g50; rr(c, QR - 112, 156, 98, 42, 9); c.fill(); icon(c, 'timer', QR - 90, 177, 19, C.g8); txt(c, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, QR - 74, 184, MONO(20, 500), C.g8);
+  txt(c, `Question ${q + 1} of 3`, QX, 234, SANS(16, 500), C.h); const bp = lerp(q / 3, (q + 1) / 3, ez.out3(span(t, qt0, qt0 + 0.35))); bar(c, QX, 244, 760, q === 0 ? 1 / 3 : bp, 8);
+  const rowsEnd = Q0END[q], navY = rowsEnd + 26; card(c, QX, 264, 760, navY + 38 - 264, { r: 14 });
+  c.save(); const ca = ez.out3(span(t, qt0, qt0 + 0.25)); c.globalAlpha *= q === 0 ? 1 : ca; c.translate((1 - (q === 0 ? 1 : ca)) * 20, 0);
+  const Q = QS[q]; txt(c, `Question ${q + 1} of 3`, QX + 24, 294, SANS(15, 400), C.gmute); txt(c, Q.p, QX + 24, 324, SANS(21, 600), C.h);
+  if (Q.o) Q.o.forEach((o, i) => {
+    const y = 340 + i * 50, on = i === 0 && t > ck(Q.pick), pk = i === 0 ? span(t, ck(Q.pick), ck(Q.pick) + 0.15) : 0;
+    c.fillStyle = on ? C.g50 : '#fff'; rr(c, QX + 24, y, 712, 42, 9); c.fill(); c.strokeStyle = on ? C.g7 : C.bd; c.lineWidth = on ? 2 : 1.3; rr(c, QX + 24, y, 712, 42, 9); c.stroke();
+    c.strokeStyle = on ? C.g7 : '#9ca3af'; c.lineWidth = 1.6; c.beginPath(); c.arc(QX + 50, y + 21, 8, 0, 7); c.stroke(); if (pk > 0) { c.fillStyle = C.g7; c.beginPath(); c.arc(QX + 50, y + 21, 4.5 * ez.back(pk, 2), 0, 7); c.fill(); }
+    txt(c, o, QX + 70, y + 28, SANS(18, on ? 600 : 400), C.h);
+  });
+  else { const foc = t > ck('input'); c.strokeStyle = foc ? C.g7 : '#d1d5db'; c.lineWidth = foc ? 2.2 : 1.4; rr(c, QX + 24, 340, 712, 46, 9); c.stroke(); const a = typed('1', t, ...TL.typeAns); txt(c, a || 'Type your answer', QX + 40, 370, SANS(18, a ? 600 : 400), a ? C.h : C.faint); if (foc && Math.floor(t * 2.4) % 2 === 0) { c.font = SANS(18, 600); c.fillStyle = C.g7; c.fillRect(QX + 41 + (a ? c.measureText(a).width : 0), 352, 2, 22); } }
+  c.restore();
+  // previous / next
+  icon(c, 'left', QX + 44, navY, 16, q === 0 ? C.faint : C.gmute); txt(c, 'Previous', QX + 60, navY + 6, SANS(16, 500), q === 0 ? C.faint : C.gmute);
+  if (q < 2) btn(c, 1048, navY, 96, 40, 'Next', { iconAfter: 'right', s: press(t, ck(q === 0 ? 'next1' : 'next2')), px: 17 });
+  else btn(c, 1028, navY, 136, 40, 'Submit quiz', { icon: 'send', s: press(t, ck('submitQ')), px: 17 });
+  // confirm modal
+  const [m0, m1] = TL.modal, open = ez.outExpo(span(t, m0, m0 + 0.35)) * (1 - span(t, m1, m1 + 0.15));
+  if (open > 0) {
+    c.save(); c.fillStyle = `rgba(17,24,39,${0.45 * open})`; c.fillRect(WIN.x, WIN.y + 40, WIN.w, WIN.h - 40);
+    c.globalAlpha *= Math.min(1, open * 1.3); c.translate(640, 380); const s = 0.94 + 0.06 * open; c.scale(s, s); c.translate(-640, -380 + (1 - open) * 18);
+    softCard(c, 400, 290, 480, 180, 16, { shadow: 'rgba(10,12,30,0.3)', blur: 40, offY: 16 });
+    txt(c, 'Submit your answers?', 428, 334, SANS(23, 700), C.h); txt(c, 'You answered 3 of 3 questions.', 428, 370, SANS(18, 400), C.body);
+    btn(c, 688, 431, 136, 40, 'Keep working', { ghost: true, color: C.body, px: 17 }); btn(c, 805, 431, 92, 40, 'Submit', { s: press(t, ck('submit')), px: 17 });
+    c.restore();
+  }
+}
+function resultPage(c, t) {
+  icon(c, 'left', QX + 8, 166, 16, C.g7); txt(c, 'Back to quizzes', QX + 22, 172, SANS(17, 500), C.g7);
+  card(c, QX, 190, 760, 190, { r: 14 });
+  const p = ez.out3(span(t, ...TL.ring)), cx = 450, cy = 285;
+  c.strokeStyle = C.track; c.lineWidth = 14; c.beginPath(); c.arc(cx, cy, 62, 0, 7); c.stroke();
+  if (p > 0) { c.strokeStyle = C.g7; c.lineCap = 'round'; c.beginPath(); c.arc(cx, cy, 62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); c.stroke(); c.lineCap = 'butt'; }
+  txt(c, `${Math.round(100 * p)}%`, cx, cy + 11, SANS(30, 700), C.h, 'center');
+  txt(c, QUIZ, 540, 236, SANS(22, 700), C.h); txt(c, 'You scored 3 out of 3. Attempt 1 of 3', 540, 264, SANS(17, 400), C.gmute);
+  txt(c, 'Score', 540, 298, SANS(15, 500), C.h); bar(c, 540, 308, 556, p, 8);
+  btn(c, 600, 346, 120, 38, 'Try again', { icon: 'redo', px: 16 }); btn(c, 732, 346, 128, 38, 'Quiz history', { outline: true, px: 16 });
+  txt(c, 'Your answers', QX, 418, SANS(20, 700), C.h);
+  [['1. Which subject is "Physical Quantities and Measurement" part of?', 'Physics'], ['2. Revising a chapter right after studying it helps you remember it.', 'True'], ['3. Type the number of this chapter (digits).', '1']].forEach(([q, a], i) => {
+    const y = 434 + i * 78, ap = ez.out3(span(t, TL.ring[0] + 0.2 + i * 0.15, TL.ring[0] + 0.5 + i * 0.15)); c.save(); c.globalAlpha *= ap; c.translate(0, (1 - ap) * 10);
+    card(c, QX, y, 760, 68, { r: 12 }); icon(c, 'check', QX + 30, y + 24, 20, C.g7); txt(c, q, QX + 52, y + 30, SANS(17, 500), C.h); txt(c, 'Your answer: ' + a, QX + 52, y + 54, SANS(15, 400), C.gmute); c.restore();
+  });
+}
+function progressPage(c, t) {
+  pageHead(c, 'My progress', 'Chapters, quiz scores and study time.');
+  const u = ez.out3(span(t, ...TL.count));
+  [['chart', 'Overall progress', `${Math.round(6 * u)}%`, '1/16 chapters'], ['flame', 'Day streak', '1', 'Longest: 1'], ['trophy', 'Average score', `${Math.round(100 * u)}%`, '']].forEach(([ic, l, v, s], i) => statCard(c, MX + i * 299, 234, 282, 100, ic, l, v, s));
+  card(c, MX, 352, 500, 300); tile(c, MX + 20, 370, 'book', 38); txt(c, 'Subjects', MX + 72, 396, SANS(19, 600), C.h);
+  SUBJ.forEach(([n], i) => { const yy = 448 + i * 52, ph = i === 0; txt(c, `${n} (${ph ? 1 : 0}/4)`, MX + 20, yy, SANS(17, ph ? 600 : 400), C.h); txt(c, ph ? `${Math.round(25 * u)}%` : '0%', MX + 480, yy, SANS(16, 600), C.g7, 'right'); bar(c, MX + 20, yy + 12, 460, ph ? 0.25 * u : 0); });
+  card(c, 816, 352, 364, 300); tile(c, 836, 370, 'trophy', 38); txt(c, 'Quiz scores', 888, 396, SANS(19, 600), C.h);
+  const ra = ez.out3(span(t, TL.count[0] + 0.3, TL.count[0] + 0.7)); c.save(); c.globalAlpha *= ra;
+  txt(c, 'Physical Quantities and', 836, 452, SANS(17, 500), C.h); txt(c, 'Measurement - quick check', 836, 474, SANS(17, 500), C.h);
+  c.fillStyle = C.g50; rr(c, 1092, 444, 68, 30, 15); c.fill(); txt(c, '100%', 1126, 465, SANS(15, 700), C.g7, 'center'); c.restore();
+}
+function toast(c, t) {
+  const [a0, a1] = TL.toast, to = ez.outExpo(span(t, a0, a0 + 0.35)) * (1 - ez.in3(span(t, a1, a1 + 0.3))); if (to <= 0) return;
+  c.save(); c.globalAlpha *= to; c.translate(0, (1 - to) * 24); softCard(c, 846, 590, 330, 64, 14, { blur: 30, offY: 10, shadow: 'rgba(13,15,40,0.18)' });
+  checkMark(c, 876, 622, 13, span(t, a0 + 0.1, a0 + 0.45), C.g7); txt(c, 'Chapter marked as complete', 900, 628, SANS(18, 500), C.h); icon(c, 'x', 1156, 622, 14, C.faint); c.restore();
+}
+function appWindow(c, t) {
+  const { x, y, w, h } = WIN;
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 60; c.shadowOffsetY = 24; c.fillStyle = '#ffffff'; rr(c, x, y, w, h, 14); c.fill(); c.restore();
+  c.save(); rr(c, x, y, w, h, 14); c.clip();
+  c.fillStyle = C.bar; c.fillRect(x, y, w, 40); [0, 1, 2].forEach((i) => { c.fillStyle = '#d5d8de'; c.beginPath(); c.arc(104 + i * 20, 70, 6, 0, 7); c.fill(); });
+  c.font = SANS(16, 500); c.fillStyle = C.mute; c.textAlign = 'center'; c.fillText('MK Volunteers Portal', 640, 76); c.textAlign = 'left';
+  const P = pageAt(t);
+  if (P.id === 'login') loginPage(c, t);
+  else {
+    const sa = P.id === 'dash' ? ez.out3(span(t, P.t0, P.t0 + 0.3)) : 1;
+    if (sa < 1) loginPage(c, t);
+    c.save(); c.globalAlpha *= sa; shell(c, t, P);
+    const a = ez.out3(span(t, P.t0, P.t0 + 0.22)); c.globalAlpha *= a; c.translate(0, (1 - a) * 8);
+    ({ dash: dashPage, subjects: subjectsPage, physics: physicsPage, chapter: chapterPage, intro: introPage, quiz: quizPage, result: resultPage, progress: progressPage })[P.id](c, t);
+    c.restore();
+  }
+  toast(c, t);
+  c.restore();
+}
+// spotlight: dims everything but a rounded cutout, with a bright edge
+function spotlight(c, x, y, w, h, a) {
+  if (a <= 0) return; c.save(); c.fillStyle = `rgba(10,12,24,${0.42 * a})`; c.beginPath(); c.rect(-600, -600, W + 1200, HH + 1200); c.roundRect(x, y, w, h, 14); c.fill('evenodd');
+  c.strokeStyle = `rgba(255,214,10,${a})`; c.lineWidth = 3; rr(c, x, y, w, h, 14); c.stroke(); c.restore();
+}
+function cursor(c, t) {
+  if (t < CURSOR[0][0]) return; const [x, y] = track(CURSOR, t), a = span(t, CURSOR[0][0], CURSOR[0][0] + 0.3) * (1 - span(t, TL.stepsOut, TL.stepsOut + 0.3)); if (a <= 0) return;
+  c.save(); c.globalAlpha = a;
+  for (const ct of TL.clicks) { const r = span(t, ct, ct + 0.5); if (r > 0 && r < 1) { c.strokeStyle = `rgba(91,91,246,${0.9 * (1 - r)})`; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 8 + 30 * ez.out3(r), 0, 7); c.stroke(); c.fillStyle = `rgba(91,91,246,${0.18 * (1 - r)})`; c.fill(); } }
+  cursorArrow(c, x, y, pressed(t) ? 1.12 : 1.3); c.restore();
+}
+
+// ---------- screen-space overlays ----------
+function titleCard(c, t) {
+  const I = TL.intro, out = ez.in3(span(t, I.out[0], I.out[1])); if (out >= 1) return;
+  c.save(); c.globalAlpha = 1 - out; c.translate(0, -60 * out);
+  c.font = MONO(22, 500); c.fillStyle = 'rgba(255,255,255,0.75)'; c.letterSpacing = '5px'; c.textAlign = 'center'; c.globalAlpha *= span(t, I.tag, I.tag + 0.3); c.fillText('MK VOLUNTEERS PORTAL', 640, 250); c.restore();
+  c.save(); c.globalAlpha = 1 - out; c.translate(0, -60 * out); const F = SANS(96, 700);
+  riseLine(c, [['Study', I.w1[0]], ['a', I.w1[1]], ['chapter,', I.w1[2]]], 640, 360, F, '#ffffff', t, { align: 'center' });
+  riseLine(c, [['then', I.w2[0]], ['take', I.w2[1]], ['its', I.w2[2]], ['quiz', I.w2[3]]], 640, 462, F, '#ffffff', t, { align: 'center' });
+  const m = ez.outExpo(span(t, I.meta, I.meta + 0.5)); if (m > 0) { c.globalAlpha *= m; c.font = MONO(22, 500); c.letterSpacing = '4px'; const s = `${STEP_NAMES.length} STEPS · STUDENT VIEW`, w = c.measureText(s).width + 48; c.fillStyle = 'rgba(255,255,255,0.14)'; rr(c, 640 - w / 2, 510, w, 46, 23); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(s, 640 + 2, 541); }
+  c.restore();
+}
+function stepCallout(c, t) {
+  const S = TL.steps; let i = -1; S.forEach((s, j) => { if (t >= s) i = j; }); if (i < 0) return;
+  const inn = ez.outExpo(span(t, S[i], S[i] + 0.45)), out = ez.in3(span(t, TL.stepsOut, TL.stepsOut + 0.3)), a = (i === 0 ? inn : 1) * (1 - out); if (a <= 0) return;
+  const label = STEP_NAMES[i]; c.save(); c.font = SANS(28, 700); const w = c.measureText(label).width + 150;
+  c.globalAlpha = a; c.translate(-50 * (1 - (i === 0 ? inn : 1)) - 60 * out, 0);
+  c.fillStyle = C.dark; rr(c, 48, 612, w, 64, 32); c.fill();
+  const sw = i > 0 ? inn : 1; c.save(); c.translate(80, 644); c.scale(ez.back(sw, 2), ez.back(sw, 2)); c.fillStyle = C.acc; c.beginPath(); c.arc(0, 0, 20, 0, 7); c.fill(); c.font = MONO(22, 500); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(String(i + 1), 0, 8); c.restore();
+  c.save(); c.beginPath(); c.rect(110, 616, w - 60, 56); c.clip(); c.font = SANS(28, 700); c.fillStyle = '#fff'; c.fillText(label, 116, 654 + (1 - sw) * 40);
+  const lw = c.measureText(label).width; c.font = MONO(16, 500); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillText(`${i + 1}/${STEP_NAMES.length}`, 116 + lw + 16, 652 + (1 - sw) * 40); c.restore();
+  c.restore();
+}
+// the result proof is in-app (the real "Chapter marked as complete" toast, the score and the progress page),
+// so there is no OS notification in this story.
+function notification(c, t) {}
+function outroCard(c, t) {
+  const O = TL.outro, a = ez.outExpo(span(t, O.card, O.card + 0.5)); if (a <= 0) return;
+  const L1 = 'Studied, tested, tracked.', L2 = 'MK Volunteers · free for classes 9 to 12', cw = Math.max(textW(c, L1, SANS(40, 700)), textW(c, L2, SANS(24, 500))) + 190;
+  c.save(); c.globalAlpha = a; c.translate(-60 * (1 - a), 0); c.fillStyle = C.dark; rr(c, 48, 548, cw, 128, 24); c.fill();
+  checkMark(c, 102, 612, 26, span(t, O.card + 0.15, O.card + 0.5), C.green);
+  rise(c, L1, 146, 610, SANS(40, 700), '#fff', O.w1, t);
+  rise(c, L2, 148, 648, SANS(24, 500), 'rgba(255,255,255,0.62)', O.w2, t);
+  c.restore();
+}
+
+function explainer(ctx, t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+  const [cx, cy, z] = track(CAM, t);
+  ctx.save(); ctx.translate(640, 360); ctx.scale(z, z); ctx.translate(-cx, -cy);
+  wallpaper(ctx, t);
+  const I = TL.intro, wa = ez.outExpo(span(t, I.win[0], I.win[1]));
+  if (wa > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, wa * 1.4); ctx.translate(640, 360 + 50 * (1 - wa)); const s = 0.9 + 0.1 * wa; ctx.scale(s, s); ctx.translate(-640, -360); appWindow(ctx, t); ctx.restore(); }
+  spotlight(ctx, 936, 200, 248, 56, span(t, 11.65, 11.95) * (1 - span(t, 12.25, 12.5)));
+  spotlight(ctx, 374, 207, 152, 156, span(t, 24.0, 24.3) * (1 - span(t, 24.75, 25.05)));
+  spotlight(ctx, 892, 228, 296, 112, span(t, 26.9, 27.2) * (1 - span(t, 28.3, 28.6)));
+  cursor(ctx, t);
+  ctx.restore();
+  titleCard(ctx, t); stepCallout(ctx, t); notification(ctx, t); outroCard(ctx, t);
+  const v = ctx.createRadialGradient(640, 360, 420, 640, 360, 860); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.18)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, HH);
+}
+
+// =================================== SOUND SCORE ===================================
+// Calm and tactile: a warm, slow pad, crisp mouse clicks, soft keyboard, pops when screens and the modal open,
+// a two-note chime for each new step, a soft swell on every camera move, a chime for the toast and the score.
+function scoreSound(k) {
+  { const k0 = k, G = 2.0; k = Object.assign({}, k0, { voice: (t, p) => k0.voice(t, Object.assign({}, p, { gain: (p.gain == null ? 0.3 : p.gain) * G })), hiss: (t, p) => k0.hiss(t, Object.assign({}, p, { gain: (p.gain == null ? 0.3 : p.gain) * G })), play: (n, t, o = {}) => k0.play(n, t, Object.assign({}, o, { gain: (o.gain == null ? 1 : o.gain) * G })) }); }
+  const I = TL.intro;
+  const rise1 = (t, g = 1) => { k.voice(t, { f: [[0, 700], [0.05, 1050]], dur: 0.07, gain: 0.06 * g, soft: true }); k.hiss(t, { dur: 0.012, filter: 'highpass', ff: 6000, gain: 0.04 * g, soft: true }); };
+  const chime = (t, n1 = 'E6', n2 = 'B6', g = 1, pan = 0) => { k.voice(t, { f: n1, dur: 0.5, gain: 0.07 * g, a: 0.003, verb: 0.3, pan }); k.voice(t + 0.08, { f: n2, dur: 0.7, gain: 0.06 * g, a: 0.003, verb: 0.3, pan }); };
+  const camMove = (t, dir = 1, g = 1) => k.hiss(t, { color: 'pink', dur: 0.6, filter: 'bandpass', ff: dir > 0 ? [[0, 400], [0.4, 1500]] : [[0, 1500], [0.5, 400]], q: 0.8, gain: 0.07 * g, a: 0.3, soft: true });
+  padBed(k, 0.1, TL.D - 0.2, { bpm: 80, gain: 1, cut: 1200, chords: [['D3', 'F#3', 'A3', 'C#4'], ['B2', 'D3', 'F#3', 'A3'], ['G2', 'B2', 'D3', 'F#3'], ['A2', 'C#3', 'E3', 'G#3']], hats: [2.6, TL.outro.card] });
+  // title
+  k.play('tick', I.tag, { f: 3800, gain: 0.3, soft: true }); I.w1.concat(I.w2).forEach((t) => rise1(t)); k.play('pop', I.meta, { f: 820, gain: 0.4 });
+  k.play('whoosh', I.out[0], { dur: 0.6, gain: 0.45, dir: 1, top: 2200 }); k.play('pop', I.win[0] + 0.2, { f: 520, gain: 0.35 });
+  // step callouts: a two-note chime that climbs a little each step
+  const N1 = ['E6', 'F#6', 'A6', 'B6', 'C#7'], N2 = ['B6', 'C#7', 'E7', 'F#7', 'G#7'];
+  TL.steps.forEach((t, i) => { chime(t + 0.05, N1[i], N2[i], 0.9, -0.5); k.play('whoosh', t, { dur: 0.35, gain: 0.18, dir: 1, top: 1600, soft: true }); });
+  // clicks
+  TL.clicks.forEach((t) => k.play('click', t, { gain: 0.9 }));
+  // camera moves
+  for (let i = 1; i < CAM.length; i++) { const [a, , , za] = CAM[i - 1], [b, , , zb] = CAM[i]; if (Math.abs(zb - za) > 0.05 && b - a < 1) camMove(a, zb > za ? 1 : -1); }
+  // typing
+  k.play('keys', TL.typeEmail[0], { dur: TL.typeEmail[1] - TL.typeEmail[0], gain: 0.75 }); k.play('keys', TL.typePw[0], { dur: TL.typePw[1] - TL.typePw[0], gain: 0.7 }); k.play('keys', TL.typeAns[0], { dur: 0.12, gain: 0.75 });
+  // screens changing (soft ticks) and the dashboard arriving
+  ['subjects', 'physics', 'ch1', 'take', 'start', 'next1', 'next2'].forEach((n) => k.play('tick', ck(n) + 0.1, { f: 2600, gain: 0.25, soft: true }));
+  k.play('whoosh', ck('login') + 0.1, { dur: 0.4, gain: 0.25, dir: 1, top: 1800, soft: true }); k.play('pop', ck('login') + 0.2, { f: 560, gain: 0.35 });
+  // answers picked
+  k.play('pop', ck('optPhys') + 0.03, { f: 1100, gain: 0.32 }); k.play('pop', ck('optTrue') + 0.03, { f: 1200, gain: 0.32 });
+  // chapter completed: badge pops, toast slides up with a chime
+  k.play('pop', ck('complete') + 0.08, { f: 900, gain: 0.4 }); k.play('whoosh', TL.toast[0], { dur: 0.3, gain: 0.2, dir: -1, top: 1600, soft: true }); chime(TL.toast[0] + 0.1, 'A5', 'E6', 1.0, 0.4);
+  // confirm modal
+  k.play('pop', TL.modal[0] + 0.04, { f: 640, gain: 0.5 }); k.play('whoosh', TL.modal[1], { dur: 0.3, gain: 0.2, dir: -1, top: 1400, soft: true });
+  // score ring fills, then the result chime
+  for (let i = 0; i < 8; i++) k.play('tick', TL.ring[0] + i * 0.09, { f: 2400 + i * 260, gain: 0.18, soft: true });
+  chime(TL.ring[1] - 0.15, 'A5', 'E6', 1.1, 0.3); k.voice(TL.ring[1], { f: 'A6', dur: 0.8, gain: 0.04, a: 0.003, verb: 0.4, pan: 0.3 });
+  // progress page: counters roll, then a chime on the result
+  k.play('whoosh', ck('progress') + 0.1, { dur: 0.4, gain: 0.22, dir: 1, top: 1800, soft: true });
+  for (let i = 0; i < 6; i++) k.play('tick', TL.count[0] + i * 0.12, { f: 3000 + i * 200, gain: 0.16, soft: true });
+  k.play('pop', TL.count[1] - 0.1, { f: 760, gain: 0.45 }); chime(TL.count[1], 'D6', 'A6', 1, 0.5);
+  // outro
+  k.play('whoosh', TL.outro.card, { dur: 0.5, gain: 0.3, dir: 1, top: 1800 }); rise1(TL.outro.w1); rise1(TL.outro.w2, 0.7);
+  ['D4', 'F#4', 'A4', 'C#5'].forEach((n, i) => k.voice(TL.outro.card + 0.2 + i * 0.07, { f: n, dur: 1.8, gain: 0.045, a: 0.01, verb: 0.4, pan: (i - 1.5) * 0.25 }));
+}
+
+const BEATS = [
+  [1.3, '0.0–2.4', '"MK VOLUNTEERS PORTAL" · "Study a chapter, then take its quiz" · "5 STEPS · STUDENT VIEW"', 'Static wide; words rise in', 'Open on the wallpaper', 'Tick, word rises, pop on the pill, whoosh out'],
+  [4.5, '2.5–6.9', 'Step 1 "Log in" · Welcome back · student@mkv.local typed · password dots · Log in', 'Zoom 1.4x onto the login form, out after the click', 'Title lifts away, window rises in', 'Step chime, clicks, keys, swell in/out, pop when the dashboard appears'],
+  [8.3, '6.9–11.2', 'Step 2 "Open a chapter" · Dashboard → Subjects grid → Physics → Chapter 1', 'Slight zoom 1.1x on the subjects grid, then 1.25x on the chapter list', 'Same screen recording, sidebar click', 'Chime, three clicks, soft page ticks'],
+  [12.9, '11.2–14.9', 'Step 3 "Mark it complete" · button → "Completed" badge · toast "Chapter marked as complete"', 'Spotlight + 1.6x zoom on the button, then 1.25x down to the toast', 'Same chapter page continuing', 'Chime, click, badge pop, toast whoosh + chime'],
+  [17.95, '14.9–20.2', 'Step 4 "Take the quiz" · Take quiz → Start quiz → timer 4:59 · Q1 "Physics" picked → Next → Q2 "True"', '1.25x on the quiz intro, 1.3x on the question card', 'Page navigations inside the recording', 'Chime, clicks, answer pops, swells'],
+  [22.75, '20.2–23.3', 'Step 5 "Submit and see progress" · Q3 typed "1" · Submit quiz · "Submit your answers?" · "You answered 3 of 3 questions."', 'Eases to 1.15x for the modal', 'Same quiz page, modal pops', 'Keys, click, modal pop, click Submit'],
+  [24.5, '23.3–25.5', 'Result: ring 0 → 100% · "You scored 3 out of 3. Attempt 1 of 3" · three green checks', 'Zoom 1.35x + spotlight on the score ring', 'Instant page change after Submit', 'Rising ticks, result chime'],
+  [27.6, '25.5–29.0', 'My progress: Overall 6% (1/16 chapters) · Day streak 1 · Average score 100% · Physics (1/4) 25% · quiz 100%', '1.2x on the stats; spotlight on Average score; 1.5 s hold', 'Sidebar click on Progress', 'Click, whoosh, counter ticks, pop + chime'],
+  [31.5, '29.0–33.0', 'Lower third: "Studied, tested, tracked." / "MK Volunteers · free for classes 9 to 12"', 'Pulls out to 0.93x', 'Step pill and cursor fade, card slides in', 'Whoosh, word rises, soft chord; pad fades'],
+];
+(async () => {
+  try { await Promise.all(['700 30px "DM Sans"', '600 30px "DM Sans"', '500 30px "DM Sans"', '400 30px "DM Sans"', '500 20px "DM Mono"'].map((f) => document.fonts.load(f, 'AaZz09'))); await document.fonts.ready; } catch (e) {}
+  const grid = document.getElementById('grid');
+  BEATS.forEach(([t, range, words, cam, trans, snd], i) => {
+    const el = document.createElement('article'); el.className = 'beat';
+    const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; cv.setAttribute('aria-label', `Beat ${i + 1} still at ${t} s`);
+    el.appendChild(cv);
+    const info = document.createElement('div'); info.className = 'info';
+    info.innerHTML = `<div class="head"><b>BEAT ${i + 1}</b><span>${range} s · still at ${t.toFixed(2)} s</span></div><dl><dt>On screen</dt><dd></dd><dt>Camera</dt><dd></dd><dt>From prev.</dt><dd></dd><dt>Sound</dt><dd></dd></dl>`;
+    const dds = info.querySelectorAll('dd'); [words, cam, trans, snd].forEach((s, j) => { dds[j].textContent = s; });
+    el.appendChild(info); grid.appendChild(el);
+    explainer(cv.getContext('2d'), t);
+  });
+  window.__ready = true;
+})();
+</script>

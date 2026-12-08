@@ -1,105 +1,116 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2 } from "lucide-react";
+import { AuthCard, AuthLayout, authLinkClass } from "@/app/components/AuthLayout";
+import { authApi } from "@/lib/api/endpoints";
+import { passwordProblem } from "@/lib/passwordRules";
+import { Alert, Button, ButtonLink, Input, Spinner } from "@/components/ui";
 
-// Mock — replace with real API once backend is ready
-async function mockResetPassword(newPassword: string) {
-  await new Promise((resolve) => setTimeout(resolve, 800));
-  return { success: true };
+function ResetForm() {
+  const token = useSearchParams().get("token") ?? "";
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  if (!token) {
+    return (
+      <AuthCard title="Reset password">
+        <Alert>This reset link is missing its token. Ask for a new link.</Alert>
+        <Link href="/forgot-password" className={`mt-6 inline-block text-sm ${authLinkClass}`}>
+          Request a new link
+        </Link>
+      </AuthCard>
+    );
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const fieldErrors: typeof errors = {};
+    const pw = passwordProblem(password);
+    if (pw) fieldErrors.password = pw;
+    if (confirm !== password) fieldErrors.confirm = "Passwords do not match";
+    setErrors(fieldErrors);
+    setError("");
+    if (Object.keys(fieldErrors).length) return;
+
+    setLoading(true);
+    const res = await authApi.resetPassword(token, password);
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error);
+      return;
+    }
+    setDone(true);
+  }
+
+  if (done) {
+    return (
+      <AuthCard title="Password changed">
+        <div className="text-center">
+          <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-primary-700 dark:text-primary-350" aria-hidden="true" />
+          <p className="mb-6 text-gray-600 dark:text-gray-300">
+            Your password has been reset. For your safety you have been signed out on all devices.
+          </p>
+          <ButtonLink href="/login" className="w-full">
+            Log in
+          </ButtonLink>
+        </div>
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard title="Set a new password" subtitle="Choose a password you have not used before.">
+      {error && (
+        <div className="mb-4">
+          <Alert>
+            {error}{" "}
+            <Link href="/forgot-password" className="underline">
+              Request a new link
+            </Link>
+          </Alert>
+        </div>
+      )}
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <Input
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          hint="At least 8 characters, with a letter and a number."
+          error={errors.password}
+        />
+        <Input
+          label="Confirm new password"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          error={errors.confirm}
+        />
+        <Button type="submit" loading={loading} className="w-full">
+          {loading ? "Saving" : "Reset password"}
+        </Button>
+      </form>
+    </AuthCard>
+  );
 }
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters");
-      return;
-    }
-
-    setLoading(true);
-    await mockResetPassword(password);
-    setLoading(false);
-    setDone(true);
-
-    setTimeout(() => router.push("/login"), 1500);
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-accent-100 px-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-md p-8">
-        {!done ? (
-          <>
-            <h1 className="text-2xl font-bold text-primary-700 mb-1">
-              Set a new password
-            </h1>
-            <p className="text-gray-500 mb-6">
-              Choose a new password for your account.
-            </p>
-
-            {error && (
-              <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2 mb-4">
-                {error}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="••••••••"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Confirm New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="••••••••"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-primary-700 text-white font-medium py-2 rounded-lg hover:bg-primary-800 transition disabled:opacity-60"
-              >
-                {loading ? "Updating..." : "Reset Password"}
-              </button>
-            </form>
-          </>
-        ) : (
-          <p className="text-gray-700">
-            Password updated! Redirecting you to login...
-          </p>
-        )}
-      </div>
-    </div>
+    <AuthLayout>
+      <Suspense fallback={<Spinner label="Loading" />}>
+        <ResetForm />
+      </Suspense>
+    </AuthLayout>
   );
 }
