@@ -1,100 +1,83 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ChevronRight, CheckCircle2 } from "lucide-react";
-import { getSubjectById, getWatchedVideoIds, getChapterProgress, getSubjectProgress } from "../../../../lib/mockCourses";
-import { ProgressBar } from "../../../components/progressbar";
+import { ArrowLeft, CheckCircle2, Circle, Clock, FileQuestion, PlayCircle } from "lucide-react";
+import { Card, EmptyState, ErrorState, LoadingState, PageHeader, ProgressBar } from "@/components/ui";
+import { subjectsApi } from "@/lib/api/endpoints";
+import { formatDuration } from "@/lib/format";
+import { useApi } from "@/lib/useApi";
 
-export default function SubjectPage() {
-  const params = useParams();
-  const subject = getSubjectById(params.subjectId as string);
-  const [watched, setWatched] = useState<string[]>([]);
-
-  useEffect(() => {
-    setWatched(getWatchedVideoIds());
-  }, []);
-
-  if (!subject) {
-    return (
-      <div className="max-w-2xl mx-auto text-center py-20">
-        <p className="text-gray-500 dark:text-gray-400">Subject not found.</p>
-        <Link href="/dashboard/subjects" className="mt-4 inline-block text-primary-700 dark:text-primary-350 hover:underline">
-          Back to Subjects
-        </Link>
-      </div>
-    );
-  }
-
-  const subjectProgress = getSubjectProgress(subject, watched);
+export default function SubjectDetailPage() {
+  const { subjectId } = useParams<{ subjectId: string }>();
+  const { data, error, loading, reload } = useApi(() => subjectsApi.get(subjectId), [subjectId]);
 
   return (
-    <div className="space-y-6">
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb">
-        <ol className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
-          <li>
-            <Link href="/dashboard/subjects" className="hover:text-primary-700 dark:hover:text-primary-350 hover:underline">
-              Subjects
-            </Link>
-          </li>
-          <li aria-hidden="true"><ChevronRight size={14} /></li>
-          <li className="text-gray-800 dark:text-gray-100 font-medium" aria-current="page">
-            {subject.name}
-          </li>
-        </ol>
-      </nav>
+    <div className="mx-auto max-w-4xl">
+      <Link
+        href="/dashboard/student/subjects"
+        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline dark:text-primary-350"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        All subjects
+      </Link>
 
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">{subject.name}</h1>
-        <p className="text-gray-500 dark:text-gray-400">{subject.description}</p>
-      </div>
+      {loading && !data ? (
+        <LoadingState label="Loading subject" rows={4} />
+      ) : error ? (
+        <ErrorState message={error} onRetry={reload} />
+      ) : data ? (
+        <>
+          <PageHeader title={data.name} description={data.description || `Class ${data.grade}`} />
+          <Card className="mb-6">
+            <ProgressBar
+              value={data.percent}
+              label={`${data.completedChapters} of ${data.chapters.length} chapters completed`}
+              showValue
+            />
+          </Card>
 
-      {/* Subject progress */}
-      <div className="bg-white dark:bg-[#161b22] rounded-xl border border-gray-200 dark:border-white/[0.08] p-5">
-        <div className="flex justify-between text-sm mb-2">
-          <span className="font-medium text-gray-700 dark:text-gray-300">Subject progress</span>
-          <span className="text-gray-500 dark:text-gray-400">
-            {subjectProgress.done}/{subjectProgress.total} videos · {subjectProgress.percent}%
-          </span>
-        </div>
-        <ProgressBar percent={subjectProgress.percent} label={`${subject.name} overall progress`} />
-      </div>
-
-      {/* Chapters */}
-      <div className="bg-white dark:bg-[#161b22] rounded-xl border border-gray-200 dark:border-white/[0.08] divide-y divide-gray-100 dark:divide-white/[0.06]">
-        {subject.chapters.map((c) => {
-          const progress = getChapterProgress(c, watched);
-          const isComplete = progress.total > 0 && progress.done === progress.total;
-          return (
-            <Link
-              key={c.id}
-              href={`/dashboard/subjects/${subject.id}/${c.chapterNumber}`}
-              className="flex items-center gap-4 p-4 hover:bg-gray-50 dark:hover:bg-white/[0.03] transition"
-            >
-              <div className="w-10 h-10 rounded-lg bg-primary-50 dark:bg-gray-800 flex items-center justify-center shrink-0 text-sm font-semibold text-primary-700 dark:text-primary-350">
-                {c.chapterNumber}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="font-medium text-gray-800 dark:text-gray-100 truncate">{c.title}</p>
-                  {isComplete && (
-                    <CheckCircle2 size={16} className="text-primary-600 dark:text-primary-350 shrink-0" aria-label="Chapter completed" />
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                  {progress.done}/{progress.total} videos watched · {progress.percent}%
-                </p>
-                <ProgressBar percent={progress.percent} size="sm" label={`Chapter ${c.chapterNumber} progress`} />
-              </div>
-
-              <ChevronRight size={16} className="text-gray-300 dark:text-gray-600 shrink-0" />
-            </Link>
-          );
-        })}
-      </div>
+          {data.chapters.length === 0 ? (
+            <EmptyState title="No chapters yet" description="Chapters will appear here once volunteers add them." />
+          ) : (
+            <ol className="space-y-3">
+              {data.chapters.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/dashboard/student/subjects/${data.id}/${c.order}`} className="block">
+                    <Card className="flex items-center gap-4 transition hover:border-primary-300 dark:hover:border-primary-350/40">
+                      {c.completed ? (
+                        <CheckCircle2 className="h-6 w-6 shrink-0 text-primary-700 dark:text-primary-350" aria-label="Completed" />
+                      ) : (
+                        <Circle className="h-6 w-6 shrink-0 text-gray-300 dark:text-gray-600" aria-label="Not completed" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Chapter {c.order}</p>
+                        <p className="truncate font-semibold text-gray-800 dark:text-gray-100">{c.title}</p>
+                        <p className="mt-1 flex flex-wrap gap-3 text-xs text-gray-500 dark:text-gray-400">
+                          <span className="flex items-center gap-1">
+                            <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            {c.videoCount} {c.videoCount === 1 ? "lecture" : "lectures"}
+                          </span>
+                          {c.durationSeconds > 0 && (
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                              {formatDuration(c.durationSeconds)}
+                            </span>
+                          )}
+                          <span className="flex items-center gap-1">
+                            <FileQuestion className="h-3.5 w-3.5" aria-hidden="true" />
+                            {c.quizCount} {c.quizCount === 1 ? "quiz" : "quizzes"}
+                          </span>
+                        </p>
+                      </div>
+                    </Card>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }

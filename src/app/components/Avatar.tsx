@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getAvatar } from "@/lib/mockUser";
+import { useAuth } from "@/lib/auth";
 
 const SIZES = {
   sm: "h-8 w-8 text-xs",
@@ -30,13 +29,14 @@ interface AvatarProps {
   className?: string;
 }
 
-// Photo if there is one, otherwise the person's initials.
+/** Photo if there is one, otherwise the person's initials. */
 export function Avatar({ name, src, size = "md", className = "" }: AvatarProps) {
   return (
     <span
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-700 font-semibold text-white dark:bg-primary-350 dark:text-gray-900 ${SIZES[size]} ${className}`}
     >
       {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs change, next/image would need remote config
         <img src={src} alt={`${name}'s profile photo`} className="h-full w-full object-cover" />
       ) : (
         <span aria-hidden="true">{getInitials(name)}</span>
@@ -45,19 +45,8 @@ export function Avatar({ name, src, size = "md", className = "" }: AvatarProps) 
   );
 }
 
-// Reads the saved photo and updates itself when it changes (topbar, profile header, etc.).
-export function CurrentUserAvatar({ name, size, className }: Omit<AvatarProps, "src">) {
-  const [src, setSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    const load = () => {
-      const result = getAvatar();
-      setSrc(result.success ? result.data : null);
-    };
-    load();
-    window.addEventListener("avatar-changed", load);
-    return () => window.removeEventListener("avatar-changed", load);
-  }, []);
-
-  return <Avatar name={name} src={src} size={size} className={className} />;
+/** Avatar of the signed-in user (updates when the profile changes). */
+export function CurrentUserAvatar({ size, className }: { size?: AvatarSize; className?: string }) {
+  const { user } = useAuth();
+  return <Avatar name={user?.name ?? "?"} src={user?.avatarUrl ?? null} size={size} className={className} />;
 }

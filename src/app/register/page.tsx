@@ -1,164 +1,133 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AuthLayout } from "@/app/components/AuthLayout";
+import { AuthCard, AuthLayout, authLinkClass } from "@/app/components/AuthLayout";
+import { authApi } from "@/lib/api/endpoints";
+import { homeFor, useAuth } from "@/lib/auth";
+import { EMAIL_RE, passwordProblem } from "@/lib/passwordRules";
+import { Alert, Button, Input, Select } from "@/components/ui";
 
-
-// Mock auth call — replace with real API once backend is ready
-async function mockRegister(data: {
-  name: string;
-  email: string;
-  password: string;
-  role: string;
-}) {
-  await new Promise((resolve) => setTimeout(resolve, 800)); // simulate network delay
-
-  if (data.email === "taken@mkv.org") {
-    return { success: false, error: "An account with this email already exists" };
-  }
-  return { success: true, user: { name: data.name, role: data.role } };
-}
+type Field = "name" | "email" | "password" | "confirm";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("student");
+  const { user, status } = useAuth();
+  const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "", grade: "" });
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
+  useEffect(() => {
+    if (status === "authenticated" && user) router.replace(homeFor(user.role));
+  }, [status, user, router]);
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters");
-      return;
-    }
+  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  function validate() {
+    const e: Partial<Record<Field, string>> = {};
+    if (!form.name.trim()) e.name = "Enter your name";
+    else if (form.name.trim().length > 100) e.name = "Name is too long";
+    if (!EMAIL_RE.test(form.email.trim())) e.email = "Enter a valid email address";
+    const pw = passwordProblem(form.password);
+    if (pw) e.password = pw;
+    if (form.confirm !== form.password) e.confirm = "Passwords do not match";
+    return e;
+  }
+
+  async function handleSubmit(ev: FormEvent) {
+    ev.preventDefault();
+    const fieldErrors = validate();
+    setErrors(fieldErrors);
+    setError("");
+    if (Object.keys(fieldErrors).length) return;
 
     setLoading(true);
-    const result = await mockRegister({ name, email, password, role });
+    const res = await authApi.register({
+      name: form.name.trim(),
+      email: form.email.trim(),
+      password: form.password,
+      grade: form.grade || undefined,
+    });
     setLoading(false);
-
-    if (!result.success) {
-      setError(result.error || "Something went wrong");
+    if (!res.success) {
+      setError(res.error);
       return;
     }
-
-    // TODO: store session/token once real API exists
-    console.log("Registered:", result.user);
-    router.push("/login");
-  };
+    router.replace(homeFor(res.data.user.role));
+  }
 
   return (
-    <AuthLayout>        
-      <div className="w-full max-w-md bg-white dark:bg-[#161b22] rounded-2xl shadow-md dark:shadow-none dark:border dark:border-white/[0.08] p-8">
-        <h1 className="text-2xl font-bold text-primary-700 mb-1 ext-primary-700 dark:text-primary-350">
-          Create your account
-        </h1>
-        <p className="text-gray-500 mb-6">Join MK Volunteers to get started</p>
-
+    <AuthLayout>
+      <AuthCard title="Create your account" subtitle="Join MK Volunteers and start learning for free">
         {error && (
-          <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2 mb-4">
-            {error}
+          <div className="mb-4">
+            <Alert>{error}</Alert>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Full Name
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="Your name"
-            />
-          </div>
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <Input
+            label="Full name"
+            autoComplete="name"
+            required
+            value={form.name}
+            onChange={(e) => set("name")(e.target.value)}
+            error={errors.name}
+          />
+          <Input
+            label="Email"
+            type="email"
+            autoComplete="email"
+            required
+            value={form.email}
+            onChange={(e) => set("email")(e.target.value)}
+            placeholder="you@example.com"
+            error={errors.email}
+          />
+          <Select label="Class (optional)" value={form.grade} onChange={(e) => set("grade")(e.target.value)}>
+            <option value="">Select your class</option>
+            <option value="9">Class 9</option>
+            <option value="10">Class 10</option>
+            <option value="11">Class 11</option>
+            <option value="12">Class 12</option>
+          </Select>
+          <Input
+            label="Password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={form.password}
+            onChange={(e) => set("password")(e.target.value)}
+            hint="At least 8 characters, with a letter and a number."
+            error={errors.password}
+          />
+          <Input
+            label="Confirm password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={form.confirm}
+            onChange={(e) => set("confirm")(e.target.value)}
+            error={errors.confirm}
+          />
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              I am a
-            </label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
-            >
-              <option value="student">Student</option>
-              <option value="volunteer">Volunteer</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Confirm Password
-            </label>
-            <input
-              type="password"
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-primary-700 text-white font-medium py-2 rounded-lg hover:bg-primary-800 transition disabled:opacity-60"
-          >
-            {loading ? "Creating account..." : "Sign Up"}
-          </button>
+          <Button type="submit" loading={loading} className="w-full">
+            {loading ? "Creating account" : "Sign up"}
+          </Button>
         </form>
 
-        <p className="text-sm text-gray-500 text-center mt-6">
+        <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
+          Volunteers get their accounts from an admin.
+        </p>
+        <p className="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
           Already have an account?{" "}
-          <Link href="/login" className="text-secondary-600 hover:underline">
+          <Link href="/login" className={authLinkClass}>
             Log in
           </Link>
         </p>
-      </div>
+      </AuthCard>
     </AuthLayout>
   );
 }

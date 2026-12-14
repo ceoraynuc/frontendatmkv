@@ -5,11 +5,15 @@
 - Icons: lucide-react only (no emoji, ever)
 - Fonts: Figtree (`--font-sans` in globals.css)
 
-## Colors (defined in src/app/globals.css @theme block)
-- primary-* : brand green (#006634 base), use primary-350 for dark mode accents
-- secondary-* : brand blue (#0a6294 base)
-- accent-* : brand cream (#fdeeb7 base)
-- Never use raw hex colors in components — always use these tokens
+## Colors — green and white (src/app/globals.css @theme)
+- Surfaces: white (`bg-white`) in light mode; `dark:bg-[#0d1117]` (page) and `dark:bg-[#161b22]` (cards) in dark mode
+- `primary-*` (green, #006634 = primary-700) is the only accent: buttons, links, active nav, highlights, progress bars, badges
+- `primary-350` is the green for accents in dark mode (`dark:text-primary-350`, `dark:bg-primary-350`)
+- `gray-*` is for body text and borders only
+- The blue `secondary-*` and cream `accent-*` tokens are retired and no longer defined — do not use them
+- Status colors are allowed only for meaning: `red-*` for errors/destructive actions, `amber-*` for "pending"
+- Never use raw hex colors in components, except the two dark-mode surface colors above
+- Use the shared components in `src/components/ui` (Button, Card, Badge, Input, Select, Textarea, Modal, Tabs, Spinner, EmptyState, ErrorState, Toast, ProgressBar) instead of re-styling elements; see `/design-system`
 
 ## Dark Mode
 - Manual toggle via Context in `src/app/provider.tsx` (useTheme hook)
@@ -30,15 +34,17 @@
 - Dropdowns/toggles get aria-expanded
 - List-item action buttons (e.g. "Download X") get descriptive aria-label including the item name
 
-## Data pattern (mock-first)
-- Mock functions live in src/lib/mock*.ts, typed with interfaces matching the MongoDB schema
-- Every mock function returns { success: boolean, data/error }
-- UI components never hardcode data inline — always import from src/lib/mock*.ts
-- This makes swapping to real API calls later a one-line change per call
+## Data pattern (real API)
+- All HTTP calls go through `src/lib/api.ts` (base URL from `NEXT_PUBLIC_API_URL`, bearer token in memory, httpOnly refresh cookie, automatic refresh on 401)
+- Typed endpoint wrappers live in `src/lib/api/endpoints.ts`; response types in `src/lib/api/types.ts`
+- Every call resolves to `{ success: true, data } | { success: false, error }` and never throws
+- Load page data with the `useApi` hook (`src/lib/useApi.ts`) and always render loading, empty and error states
+- Protect pages with `<RequireAuth roles={[...]}>` from `src/lib/auth.tsx`
 
 ## File structure
 - Each dashboard feature = folder under src/app/dashboard/ with its own page.tsx
 - Shared layouts (like AuthLayout) go in src/app/components/
+- Reusable typed UI primitives go in src/components/ui/ (exported from src/components/ui/index.ts)
 - Dynamic routes use [paramName] folder naming
 
 ## Component style
