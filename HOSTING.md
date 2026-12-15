@@ -10,3 +10,9 @@ Next.js app (server rendering, `next start`).
 | **Wasmer** | not tested for this Next.js server app; use Vercel or Railway |
 
 Host the backend first (see the backend repo's HOSTING.md), then put its URL in `BACKEND_URL`.
+
+## SEO and Google
+- `src/app/layout.tsx`: title template, description, keywords, canonical, robots, Open Graph + X card (`/og.jpg`, real landing screenshot), icons, JSON-LD (`EducationalOrganization` + `WebSite`). Login / register / password pages have their own titles.
+- `src/app/robots.ts` (dashboards blocked) + `src/app/sitemap.ts`.
+- The site address comes from `src/lib/site.ts`: `SITE_URL` (set it for a custom domain) → Vercel production domain → Railway domain.
+- After hosting: Google Search Console → add the site → verify → submit `sitemap.xml`.
