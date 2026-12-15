@@ -57,3 +57,6 @@ CI (`.github/workflows/ci.yml`) runs lint, build and `npm audit` on every pull r
 **No custom domain? Use the built-in proxy.** Two different `*.vercel.app` sites can't share a first-party cookie, so logins can fail in Safari/Chrome. Set `BACKEND_URL=https://<backend>.vercel.app` and `NEXT_PUBLIC_API_URL=/api` in this project's Vercel env vars: the browser calls `/api` on the frontend and Vercel forwards it to the backend (`next.config.ts` rewrites), so the cookie is first-party. Then set the backend's `FRONTEND_URL` to this site's URL.
 
 See the backend README for the release checklist and smoke test.
+
+## Hosting
+Git import on Vercel, Railway or Netlify: see [HOSTING.md](HOSTING.md).
